@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bhavcopy Hub</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.45 sans-serif;background:#fff6dc;color:#2b1a00}
+header{background:#d84315;color:#fff;padding:12px 14px;font-size:21px;font-weight:700}
+.w{padding:10px}.box{background:#fff;border:1px solid #f0c36b;border-radius:12px;padding:12px;margin:8px 0}
+.b{background:#f9a825;color:#2b1a00;border:0;border-radius:10px;padding:11px 14px;font-size:16px;font-weight:700;margin:3px 3px 3px 0}
+.b.g{background:#2e7d32;color:#fff}.b.r{background:#c62828;color:#fff}
+.mu{color:#7a6a45;font-size:14px}.ok{color:#2e7d32;font-weight:700}.no{color:#c62828;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #f0e0b0;padding:8px 0}
+.row:first-of-type{border-top:0}a.b{display:inline-block;text-decoration:none}
+.bar{height:10px;background:#f0e0b0;border-radius:6px;overflow:hidden;margin-top:6px}.bar>i{display:block;height:100%;width:0;background:#2e7d32}
+h3{margin:0 0 6px;font-size:18px}
+</style></head><body>
+<header>Bhavcopy Hub</header>
+<div class="w">
+<div class="box" id="st">લોડ થાય છે...</div>
+<div class="box">
+<h3>1. ફાઇલ ઉમેરો</h3>
+<input type="file" id="fl" accept=".zip,.csv" multiple style="display:none">
+<button class="b g" onclick="fl.click()">📂 ZIP / CSV પસંદ કરો (ઘણી એકસાથે)</button>
+<div class="bar"><i id="pb"></i></div><div id="pt" class="mu"></div>
+</div>
+<div class="box"><h3>2. ખૂટતી તારીખો</h3><div class="mu">શનિ-રવિ ગણાતા નથી. રજા હોય તો "રજા છે" દબાવો.</div><div id="gp"></div></div>
+<div class="box"><h3>3. બેકઅપ</h3>
+<div class="mu">અઠવાડિયે એક વાર બેકઅપ લઈ Drive/ફોનમાં રાખો. Chrome નો "સાઇટ ડેટા ભૂંસો" કરશો તો ડેટા જાય.</div>
+<button class="b" onclick="bk()">💾 બેકઅપ ફાઇલ બનાવો</button>
+<input type="file" id="rf" accept=".bhv,.gz,application/octet-stream" style="display:none">
+<button class="b" onclick="rf.click()">📥 રીસ્ટોર</button><div id="bt" class="mu"></div></div>
+<div class="box"><h3>4. એપ ખોલો</h3><div id="ap"></div></div>
+</div>
+<script src="bhavdb.js"></script>
+<script>
+const $=id=>document.getElementById(id),dmy=d=>d.split('-').reverse().join('-');
+const APPS=[['help_box.html','ખરીદ / Exit મદદ-બોક્સ']];
+$('ap').innerHTML=APPS.map(a=>'<a class="b" href="'+a[0]+'">'+a[1]+'</a>').join('');
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function draw(){
+ const d=await BhavDB.dates();let h='';
+ if(!d.length)h='<span class="no">ડેટા નથી.</span> નીચે "ફાઇલ ઉમેરો" થી જૂની ફાઇલો એકસાથે નાખો.';
+ else h='<b>📅 '+d.length+' દિવસ</b> ('+dmy(d[0])+' થી '+dmy(d[d.length-1])+')';
+ try{const e=await navigator.storage.estimate(),p=navigator.storage.persist?await navigator.storage.persisted():false;h+='<div class="mu">ફોનમાં વપરાયેલી જગ્યા: '+Math.round((e.usage||0)/1048576)+' MB'+(p?' · 🔒 સુરક્ષિત':'')+'</div>'}catch(x){}
+ $('st').innerHTML=h;
+ const g=await BhavDB.gaps();
+ $('gp').innerHTML=g.length?'<div style="margin:6px 0">ખૂટે છે: <b>'+g.length+'</b> <button class="b" onclick="ignAll()">બધી રજા ગણો</button></div>'+g.slice().reverse().slice(0,60).map(x=>'<div class="row"><b>'+dmy(x)+'</b><span><a class="b g" href="'+BhavDB.url(x)+'" target="_blank" rel="noopener">⬇ ડાઉનલોડ</a><button class="b" onclick="ign(\''+x+'\')">રજા છે</button></span></div>').join('')+(g.length>60?'<div class="mu">… વધુ '+(g.length-60)+' જૂની તારીખો</div>':''):'<div class="ok" style="margin-top:6px">✅ કોઈ તારીખ ખૂટતી નથી</div>';
+}
+async function ign(x){BhavDB.ignore(x);draw()}
+async function ignAll(){if(!confirm('બધી ખૂટતી તારીખ રજા ગણવી?'))return;BhavDB.ignore(await BhavDB.gaps());draw()}
+$('fl').onchange=async e=>{const f=[...e.target.files];if(!f.length)return;$('pb').style.width='0';$('pt').textContent='વાંચી રહ્યું છે...';
+ try{const r=await BhavDB.addFiles(f,(a,b)=>{$('pb').style.width=a/b*100+'%';$('pt').textContent='💾 '+a+' / '+b+' ફાઇલ'});
+  let s='✅ '+r.added+' નવા દિવસ ઉમેર્યા'+(r.skip?' · '+r.skip+' પહેલેથી હતા':'')+(r.bad?' · <span class="no">'+r.bad+' ન વંચાઈ</span>':'');
+  if(r.errs.length)s+='<ul style="margin:6px 0 0 18px;color:#c62828">'+r.errs.slice(0,20).map(x=>'<li><b>'+esc(x.name)+'</b> — '+esc(x.msg)+'</li>').join('')+'</ul>';$('pt').innerHTML=s}
+ catch(x){$('pt').innerHTML='<span class="no">⚠️ '+esc(x.message)+'</span>'}
+ e.target.value='';try{navigator.storage.persist&&navigator.storage.persist()}catch(x){}draw()};
+async function bk(){$('bt').textContent='બનાવી રહ્યું છે...';try{const b=await BhavDB.backup(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bhav_backup_'+new Date().toISOString().slice(0,10)+'.bhv';a.click();$('bt').textContent='✅ બેકઅપ ફાઇલ બની ('+Math.round(b.size/1048576)+' MB). Downloads માં જુઓ.'}catch(x){$('bt').innerHTML='<span class="no">⚠️ '+esc(x.message)+'</span>'}}
+$('rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('bt').textContent='રીસ્ટોર થઈ રહ્યું છે...';try{const n=await BhavDB.restore(f);$('bt').textContent='✅ '+n+' record પાછા આવ્યા'}catch(x){$('bt').innerHTML='<span class="no">⚠️ '+esc(x.message)+'</span>'}e.target.value='';draw()};
+draw();
+</script></body></html>
