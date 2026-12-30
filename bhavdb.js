@@ -6,12 +6,12 @@ function parseCSV(t){const rows=[];let row=[],cur='',q=0;for(let i=0;i<t.length;
 const MON={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
 function dName(n){let m=n.match(/(\d{2})([A-Z]{3})(\d{4})/i);if(m&&MON[m[2].toUpperCase()])return m[3]+'-'+String(MON[m[2].toUpperCase()]).padStart(2,'0')+'-'+m[1];m=n.match(/(\d{4})(\d{2})(\d{2})/);return m?m[1]+'-'+m[2]+'-'+m[3]:null}
 function rowsOf(text,fd){const rows=parseCSV(text);if(rows.length<2)return[];const H=rows[0].map(h=>h.trim().toLowerCase()),f=(...n)=>{for(const x of n){const i=H.indexOf(x);if(i>=0)return i}return -1};
-const iS=f('symbol','tckrsymb'),iR=f('series','sctysrs'),iO=f('open','opnpric'),iH=f('high','hghpric'),iL=f('low','lwpric'),iC=f('close','clspric'),iP=f('prevclose','prvsclsgpric'),iV=f('tottrdqty','ttltradgvol'),iD=f('timestamp','traddt','bizdt'),iN=f('fininstrmnm');
+const iS=f('symbol','tckrsymb'),iR=f('series','sctysrs'),iO=f('open','opnpric'),iH=f('high','hghpric'),iL=f('low','lwpric'),iC=f('close','clspric'),iP=f('prevclose','prvsclsgpric'),iV=f('tottrdqty','ttltradgvol'),iD=f('timestamp','traddt','bizdt'),iN=f('fininstrmnm'),iT=f('ttltrfval','tottrdval'),iTL=f('turnover_lacs'),iI=f('isin');
 if(iS<0||iC<0||iH<0||iL<0||iO<0||iP<0)return[];const out=[];
 for(let r=1;r<rows.length;r++){const w=rows[r];if(!w||w.length<5)continue;const s=(w[iS]||'').trim().toUpperCase();if(!s)continue;
 const se=iR>=0?(w[iR]||'').trim().toUpperCase():'EQ';if(!(se in SER))continue;
 const c=+w[iC],h=+w[iH],l=+w[iL],o=+w[iO],p=+w[iP],v=iV>=0?(+w[iV]||0):0;if(!(c>0&&h>0&&p>0))continue;
-let d=fd;if(iD>=0){const m=(w[iD]||'').trim().match(/^\d{4}-\d{2}-\d{2}/);if(m)d=m[0]}if(!d)continue;out.push({s,d,o,h,l,c,p,v,z:SER[se],nm:iN>=0?(w[iN]||'').trim():''})}return out}
+let d=fd;if(iD>=0){const m=(w[iD]||'').trim().match(/^\d{4}-\d{2}-\d{2}/);if(m)d=m[0]}if(!d)continue;out.push({s,d,o,h,l,c,p,v,z:SER[se],nm:iN>=0?(w[iN]||'').trim():'',t:iT>=0?(+w[iT]||c*v):(iTL>=0?(+w[iTL]||0)*1e5:c*v),e:iI>=0?(/^IN[EB]/i.test((w[iI]||'').trim())?1:0):1})}return out}
 /* CRC-32 (ZIP verification માટે) */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})();
 function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
@@ -62,7 +62,7 @@ return out}
 async function readFile(f){const out=[],fd=dName(f.name);
 if(/\.zip$/i.test(f.name)){for(const z of await unzip(await f.arrayBuffer()))if(/\.csv$/i.test(z.name))for(const r of rowsOf(new TextDecoder().decode(z.data),dName(z.name)||fd))out.push(r)}
 else for(const r of rowsOf(await f.text(),fd))out.push(r);return out}
-function pack(d,x){const n=x.length,f=new Float64Array(n*7),s=new Array(n);for(let i=0;i<n;i++){const r=x[i],j=i*7;s[i]=r.s;f[j]=r.o;f[j+1]=r.h;f[j+2]=r.l;f[j+3]=r.c;f[j+4]=r.p;f[j+5]=r.v;f[j+6]=r.z}return{k:d,n,s,f}}
+function pack(d,x){const n=x.length,f=new Float64Array(n*7),s=new Array(n),t=new Float64Array(n),e=new Uint8Array(n);for(let i=0;i<n;i++){const r=x[i],j=i*7;s[i]=r.s;f[j]=r.o;f[j+1]=r.h;f[j+2]=r.l;f[j+3]=r.c;f[j+4]=r.p;f[j+5]=r.v;f[j+6]=r.z;t[i]=r.t||0;e[i]=r.e===0?0:1}return{k:d,n,s,f,t,e}}
 /* ---- સ્ટોરેજ ---- */
 let _db=null;
 const rq=r=>new Promise((s,j)=>{r.onsuccess=()=>s(r.result);r.onerror=()=>j(r.error)});
@@ -70,6 +70,7 @@ const IDB={
  async open(){if(_db)return;_db=await new Promise((s,j)=>{const q=indexedDB.open('BhavHubV1',1);q.onupgradeneeded=e=>e.target.result.createObjectStore('d',{keyPath:'k'});q.onsuccess=()=>s(q.result);q.onerror=()=>j(q.error)})},
  async getAll(){await this.open();return rq(_db.transaction('d','readonly').objectStore('d').getAll())},
  async putMany(a){await this.open();for(let i=0;i<a.length;i+=20){const part=a.slice(i,i+20);await new Promise((s,j)=>{const t=_db.transaction('d','readwrite'),o=t.objectStore('d');part.forEach(r=>o.put(r));t.oncomplete=s;t.onerror=()=>j(t.error);t.onabort=()=>j(t.error||new Error('સ્ટોરેજ ભરાઈ ગયું'))})}},
+ async get(k){await this.open();return rq(_db.transaction('d','readonly').objectStore('d').get(k))},
  async clear(){await this.open();await rq(_db.transaction('d','readwrite').objectStore('d').clear())}
 };
 let store=IDB;
@@ -98,13 +99,26 @@ const BhavDB={
   if(NM.d&&NM.d>nm0.d)await store.putMany([{k:'~names',d:NM.d,map:NM.map}]);
   return{added,skip,bad,errs}},
  async backup(){const rec=(await store.getAll()).sort((a,b)=>a.k<b.k?-1:1),enc=new TextEncoder(),parts=[enc.encode('BHV1')];
-  for(const r of rec){const h=enc.encode(JSON.stringify(r.f?{k:r.k,n:r.n,s:r.s}:{k:r.k,d:r.d,map:r.map}));parts.push(new Uint32Array([h.length]),h);if(r.f)parts.push(r.f)}
+  for(const r of rec){const h=enc.encode(JSON.stringify(r.f?{k:r.k,n:r.n,s:r.s,x:r.t?1:0}:{k:r.k,d:r.d,map:r.map}));parts.push(new Uint32Array([h.length]),h);if(r.f){parts.push(r.f);if(r.t){parts.push(r.t,r.e)}}}
   return new Response(new Blob(parts).stream().pipeThrough(new CompressionStream('gzip'))).blob()},
  async restore(file){const buf=await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();const u=new DataView(buf),dec=new TextDecoder();
   if(dec.decode(new Uint8Array(buf,0,4))!=='BHV1')throw new Error('આ બેકઅપ ફાઇલ નથી');let p=4;const out=[];
-  while(p<buf.byteLength){const hl=u.getUint32(p,true);p+=4;const h=JSON.parse(dec.decode(new Uint8Array(buf,p,hl)));p+=hl;if(h.n!==undefined){const f=new Float64Array(buf.slice(p,p+h.n*56));p+=h.n*56;out.push({k:h.k,n:h.n,s:h.s,f})}else out.push(h)}
+  while(p<buf.byteLength){const hl=u.getUint32(p,true);p+=4;const h=JSON.parse(dec.decode(new Uint8Array(buf,p,hl)));p+=hl;if(h.n!==undefined){const f=new Float64Array(buf.slice(p,p+h.n*56));p+=h.n*56;const o={k:h.k,n:h.n,s:h.s,f};if(h.x){o.t=new Float64Array(buf.slice(p,p+h.n*8));p+=h.n*8;o.e=new Uint8Array(buf.slice(p,p+h.n));p+=h.n}out.push(o)}else out.push(h)}
   await store.putMany(out);return out.length},
- async clear(){await store.clear()}
+ async clear(){await store.clear()},
+ async get(k){return store.get?store.get(k):(await store.getAll()).find(x=>x.k===k)},
+ /* swing.html જેવી એપ: {તારીખ:[[sym,o,h,l,c,v,turnover],...]} (ફક્ત EQ + INE/INB ISIN) */
+ async asD(n){const D={};for(const r of await this.days(n)){const a=[];for(let i=0;i<r.n;i++){if(r.f[i*7+6]!==0||(r.e&&!r.e[i]))continue;const j=i*7;a.push([r.s[i],r.f[j],r.f[j+1],r.f[j+2],r.f[j+3],r.f[j+5],r.t?r.t[i]:r.f[j+3]*r.f[j+5]])}D[r.k]=a}return D},
+ /* v6.4 જેવી એપ: {SYM:[{date:'YYYYMMDD',o,h,l,c,v,prevC}]} (ફક્ત EQ) */
+ async asStock(n){const S={};for(const r of await this.days(n)){const d=r.k.replace(/-/g,'');for(let i=0;i<r.n;i++){const j=i*7;if(r.f[j+6]!==0)continue;(S[r.s[i]]=S[r.s[i]]||[]).push({date:d,o:r.f[j],h:r.f[j+1],l:r.f[j+2],c:r.f[j+3],v:r.f[j+5],prevC:r.f[j+4]||null})}}return S},
+ /* grafindex જેવી એપ: {date,stocks:{SYM:{o,h,l,c,v,s}},count} */
+ dayObj(r){const S=['EQ','BE','BZ'],st={};for(let i=0;i<r.n;i++){const j=i*7;st[r.s[i]]={o:r.f[j],h:r.f[j+1],l:r.f[j+2],c:r.f[j+3],v:r.f[j+5],s:S[r.f[j+6]]||'EQ'}}return{date:r.k,stocks:st,count:r.n}},
+ /* 1_Top_Pick_share જેવી એપ: [{date,sym,srs,name,high,close,prev,vol,val}] */
+ async rowsTP(k){const r=await this.get(k);if(!r)return[];const nm=(await this.names()).map,S=['EQ','BE','BZ'],o=[];for(let i=0;i<r.n;i++){const j=i*7;o.push({date:r.k,sym:r.s[i],srs:S[r.f[j+6]]||'EQ',name:nm[r.s[i]]||'',high:r.f[j+1],close:r.f[j+3],prev:r.f[j+4],vol:r.f[j+5],val:r.t?r.t[i]:r.f[j+3]*r.f[j+5]})}return o},
+ /* 86.html જેવી એપ: NSE CSV લખાણ */
+ async csvOf(k){const r=await this.get(k);if(!r)return'';const nm=(await this.names()).map,S=['EQ','BE','BZ'],q=x=>/[",]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;
+  const o=['TradDt,FinInstrmTp,TckrSymb,SctySrs,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric,PrvsClsgPric,TtlTradgVol,TtlTrfVal'];
+  for(let i=0;i<r.n;i++){const j=i*7;o.push([r.k,'STK',r.s[i],S[r.f[j+6]]||'EQ',q(nm[r.s[i]]||r.s[i]),r.f[j],r.f[j+1],r.f[j+2],r.f[j+3],r.f[j+4],r.f[j+5],r.t?r.t[i]:r.f[j+3]*r.f[j+5]].join(','))}return o.join('\n')}
 };
 g.BhavDB=BhavDB;
 })(typeof window!=='undefined'?window:globalThis);

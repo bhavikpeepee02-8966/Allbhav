@@ -34,7 +34,7 @@ h3{margin:0 0 6px;font-size:18px}
 <script src="bhavdb.js"></script>
 <script>
 const $=id=>document.getElementById(id),dmy=d=>d.split('-').reverse().join('-');
-const APPS=[['help_box.html','ખરીદ / Exit મદદ-બોક્સ']];
+const APPS=[['help_box.html','ખરીદ / Exit મદદ-બોક્સ'],['86.html','Swing Pick (86 શેર + AMO ટ્રૅકિંગ)'],['1_Top_Pick_share.html','Top Pick'],['swing.html','સ્વિંગ સ્કેનર'],['Nse_scanner6_4_index.html','NSE Scanner v6.4'],['NSE_Scanner_grafindex.html','બુલ ફ્લેગ (grafindex)']];
 $('ap').innerHTML=APPS.map(a=>'<a class="b" href="'+a[0]+'">'+a[1]+'</a>').join('');
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function draw(){

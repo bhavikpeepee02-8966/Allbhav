@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Swing Pick — Bhavcopy Scanner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f7fb; --card:#fff; --text:#111827; --muted:#64748b;
+    --line:#dbe3ef; --blue:#0d6efd; --blue-dark:#0b3d91;
+    --green:#0a7d32; --red:#c62828; --amber:#b45309;
+    --light-green:#e8f5e9; --light-red:#ffebee; --light-amber:#fff8e1;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    font-weight:700; font-size:16px; line-height:1.4;
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:12px;}
+  h1{font-size:23px;font-weight:900;margin:0 0 4px;color:var(--blue-dark);}
+  .subtitle{font-size:14px;color:var(--muted);margin:0 0 14px;font-weight:800;}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:14px; margin-bottom:12px; box-shadow:0 2px 8px rgba(16,24,40,.05);
+  }
+  h2{font-size:18px;font-weight:900;margin:0 0 10px;color:var(--blue-dark);}
+  .hint{font-size:13px;color:var(--muted);margin:0 0 8px;font-weight:800;}
+  textarea{
+    width:100%; min-height:110px; padding:12px; border:2px solid var(--line);
+    border-radius:12px; font-size:15px; font-weight:800; font-family:ui-monospace,monospace;
+    resize:vertical; outline:none; color:#111827;
+  }
+  textarea:focus{border-color:#9ec5fe;}
+  .row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;}
+  button{
+    border:0; border-radius:12px; padding:12px 16px; font-size:15px;
+    font-weight:900; cursor:pointer; background:var(--blue); color:#fff;
+  }
+  button:active{transform:scale(.98);}
+  .btn-reset{background:#64748b;}
+  .file-label{
+    display:block; background:var(--blue); color:#fff; text-align:center;
+    padding:15px 12px; border-radius:14px; font-weight:900; font-size:17px;
+    cursor:pointer;
+  }
+  input[type=file]{display:none;}
+  .status{font-size:13px;color:var(--muted);margin-top:10px;font-weight:800;word-break:break-word;}
+  .count-badge{
+    display:inline-block; background:#eef4ff; color:var(--blue-dark);
+    border:1px solid #cfe0ff; padding:6px 10px; border-radius:999px;
+    font-size:13px; font-weight:900;
+  }
+
+  .breadth-row{display:flex;align-items:center;gap:14px;}
+  .breadth-num{font-size:44px;font-weight:900;line-height:1;}
+  .breadth-num.bad{color:var(--red);}
+  .breadth-num.good{color:var(--green);}
+  .breadth-info{flex:1;}
+  .breadth-label{font-size:15px;font-weight:900;color:var(--text);}
+  .breadth-detail{font-size:12px;color:var(--muted);font-weight:800;margin-top:2px;}
+  .status-banner{
+    margin-top:12px; padding:12px; border-radius:12px;
+    font-weight:900; font-size:14px;
+  }
+  .status-banner.applies{background:var(--light-green);color:var(--green);border:1px solid #b8e0bd;}
+  .status-banner.not-applies{background:var(--light-red);color:var(--red);border:1px solid #f4c0c5;}
+  .info-line{font-size:12px;color:var(--muted);font-weight:800;margin-top:8px;}
+
+  .top-pick{border:2px solid var(--line);}
+  .top-pick.active{border-color:var(--green);box-shadow:0 4px 16px rgba(10,125,50,.15);}
+  .top-pick.inactive{opacity:.9;}
+  .pick-symbol{font-size:26px;font-weight:900;color:var(--blue-dark);line-height:1.1;}
+  .pick-name{font-size:14px;color:var(--muted);font-weight:800;margin-top:2px;}
+  .pick-chg{font-size:20px;font-weight:900;margin-top:6px;}
+  .pick-chg.neg{color:var(--red);}
+  .pick-chg.pos{color:var(--green);}
+  .pick-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;}
+  .pick-item{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;}
+  .pick-label{font-size:11px;color:var(--muted);font-weight:900;text-transform:uppercase;letter-spacing:.3px;}
+  .pick-val{font-size:15px;font-weight:900;color:var(--text);margin-top:2px;}
+  .pick-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+  .pick-action{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;}
+  .pick-action .pick-val.big{font-size:22px;font-weight:900;}
+  .pick-action .pick-val.big.neg{color:var(--red);}
+  .pick-footer{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .pick-footer-item{
+    flex:1;background:#eef4ff;border:1px solid #cfe0ff;border-radius:10px;
+    padding:8px;text-align:center;font-size:13px;font-weight:900;color:var(--blue-dark);
+  }
+
+  .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;}
+  table{border-collapse:separate;border-spacing:0;width:100%;min-width:480px;}
+  thead th{
+    position:sticky;top:0;background:#eaf2ff;color:var(--blue-dark);
+    font-size:12px;font-weight:900;text-align:left;padding:10px 8px;
+    border-bottom:2px solid #cfe0ff;white-space:nowrap;
+  }
+  tbody td{padding:10px 8px;border-bottom:1px solid #edf1f7;font-size:14px;font-weight:800;}
+  tbody tr:nth-child(even){background:#fbfdff;}
+  tbody tr.top{background:#e8f5e9;}
+  .neg{color:var(--red);}
+  .pos{color:var(--green);}
+
+  .empty{padding:24px;text-align:center;color:var(--muted);font-weight:900;}
+  .warning{
+    background:var(--light-amber);color:var(--amber);border:1px solid #fde68a;
+    padding:12px;border-radius:12px;font-weight:900;font-size:13px;
+  }
+  .footer-note{font-size:11px;color:var(--muted);text-align:center;font-weight:800;padding:8px 0;}
+  .turn-tag{font-size:14px;font-weight:700;background:#e8f0fe;color:#0d47a1;border-radius:12px;padding:2px 10px;margin-left:6px;vertical-align:middle}
+  .turn-sub{font-size:12px;color:#64748b;font-weight:600}
+  .trk-row{border-top:1px solid #e2e8f0;padding:10px 0}
+  .trk-row:first-of-type{border-top:0}
+  .trk-top{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+  .trk-sub{font-size:13px;color:#64748b;margin-top:2px}
+  .trk-pl{font-weight:800;font-size:18px}
+  .trk-pl.up{color:#15803d}.trk-pl.dn{color:#b91c1c}
+  .amo-yes{background:#dcfce7;color:#14532d;border-radius:10px;padding:10px;font-weight:700;margin-bottom:8px}
+  .amo-no{background:#fee2e2;color:#7f1d1d;border-radius:10px;padding:10px;font-weight:700;margin-bottom:8px}
+  .mini-btn{border:0;border-radius:8px;padding:7px 12px;font-size:14px;font-weight:700;margin:6px 6px 0 0;background:#e2e8f0}
+  .mini-btn.g{background:#15803d;color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎯 Swing Pick</h1>
+  <p class="subtitle">રોજ 1 શેર · 2%+ ડ્રોપ · ટોપ ટર્નઓવર · AMO +0.5% · SL −5% · Hold 5-10 દિવસ</p>
+
+  <div class="card">
+    <h2>1. ક્વોલિટી યાદી</h2>
+    <p class="hint">86 શેર ડિફોલ્ટ રીતે ભરેલા છે. જરૂર પડે તો બદલો અને સેવ કરો.</p>
+    <textarea id="qualityList" placeholder="RELIANCE&#10;TCS&#10;HDFCBANK&#10;..."></textarea>
+    <div class="row">
+      <button id="saveQuality">💾 સેવ કરો</button>
+      <button id="resetQuality" class="btn-reset">↺ ડિફોલ્ટ</button>
+      <span id="qualityCount" class="count-badge">0 શેર</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Bhavcopy (CSV કે ZIP, ફક્ત છેલ્લા દિવસની)</h2>
+    <label for="csvInput" class="file-label">📁 CSV / ZIP ફાઇલ પસંદ કરો</label>
+    <input id="csvInput" type="file" accept=".csv,.zip,text/csv,application/zip,application/x-zip-compressed">
+    <div id="status" class="status">ફાઇલ પસંદ કરો…</div>
+  </div>
+
+  <div id="results"></div>
+
+  <div class="footer-note">
+    ⚠️ આ ફક્ત શૈક્ષણિક ટૂલ છે. રોકાણ પહેલા પોતાનું સંશોધન કરો.
+  </div>
+</div>
+
+<script src="bhavdb.js"></script>
+<script>
+// ============ CONFIG ============
+const EQUITY_SERIES = new Set(['EQ','BE','BZ','SM','ST']);
+const DROP_THRESHOLD = -2;
+const BAD_MARKET_ADV = 30;
+const AMO_MULT = 1.005;
+const SL_MULT = 0.95;
+const TGT_MULT = 1.05;
+const STORAGE_KEY = 'swing_pick_quality_v2';
+
+// ============ DEFAULT QUALITY LIST (86 shares) ============
+const DEFAULT_QUALITY = `TCS
+INFY
+HCLTECH
+WIPRO
+LTIM
+PERSISTENT
+OFSS
+TATAELXSI
+CYIENT
+HINDUNILVR
+NESTLEIND
+COLPAL
+DABUR
+MARICO
+ASIANPAINT
+PIDILITIND
+HAVELLS
+PAGEIND
+BAJAJ-AUTO
+HEROMOTOCO
+EICHERMOT
+BOSCHLTD
+HONAUT
+3MINDIA
+ABBOTINDIA
+SANOFI
+PFIZER
+PGHH
+GILLETTE
+COALINDIA
+NMDC
+HAL
+BEL
+CDSL
+BSE
+MCX
+CRISIL
+CAMS
+HDFCAMC
+NAM-INDIA
+UTIAMC
+NAUKRI
+POLYCAB
+SUPREMEIND
+FINCABLES
+FINPIPE
+RELAXO
+DIVISLAB
+DRREDDY
+CIPLA
+AJANTPHARM
+NATCOPHARM
+CASTROLIND
+ITC
+MAZDOCK
+BDL
+DATAPATTNS
+ASTRAL
+KEI
+GRINDWELL
+SKFINDIA
+TIMKEN
+CARBORUNIV
+GODFRYPHLP
+VSTIND
+MANYAVAR
+DMART
+SUNPHARMA
+LUPIN
+ZYDUSLIFE
+CUMMINSIND
+SIEMENS
+ABB
+HINDZINC
+ASTRAZEN
+SUMICHEM
+BAYERCROP
+PIIND
+NAVINFLUOR
+ATUL
+VINATIORGA
+SCHAEFFLER
+KFINTECH
+ANANDRATHI
+GRSE
+COCHINSHIP`.trim();
+
+// ============ DOM ============
+const qualityEl = document.getElementById('qualityList');
+const qualityCountEl = document.getElementById('qualityCount');
+const saveBtn = document.getElementById('saveQuality');
+const resetBtn = document.getElementById('resetQuality');
+const csvInput = document.getElementById('csvInput');
+const statusEl = document.getElementById('status');
+const resultsEl = document.getElementById('results');
+
+// ============ UTILS ============
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => (
+    {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
+  ));
+}
+function num(v){
+  const n = parseFloat(String(v ?? '').replace(/,/g,'').trim());
+  return Number.isFinite(n) ? n : NaN;
+}
+function fmt(n, d=2){
+  return Number.isFinite(n) ? n.toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}) : '-';
+}
+function fmtCr(n){
+  return Number.isFinite(n) ? (n/1e7).toLocaleString('en-IN',{maximumFractionDigits:2}) : '-';
+}
+function parseQualityList(text){
+  return [...new Set(
+    text.split(/[\n,;\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean)
+  )];
+}
+function parseCSV(text){
+  const rows=[]; let row=[],field='',inQ=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(inQ){
+      if(c==='"'){
+        if(text[i+1]==='"'){field+='"';i++;}
+        else inQ=false;
+      } else field+=c;
+    } else {
+      if(c==='"') inQ=true;
+      else if(c===','){row.push(field);field='';}
+      else if(c==='\n'){row.push(field);rows.push(row);row=[];field='';}
+      else if(c==='\r'){}
+      else field+=c;
+    }
+  }
+  if(field.length>0||row.length>0){row.push(field);rows.push(row);}
+  return rows;
+}
+
+// ============ QUALITY LIST INIT ============
+function updateQualityCount(){
+  const list = parseQualityList(qualityEl.value);
+  qualityCountEl.textContent = list.length + ' શેર';
+}
+qualityEl.addEventListener('input', updateQualityCount);
+saveBtn.addEventListener('click', () => {
+  localStorage.setItem(STORAGE_KEY, qualityEl.value);
+  saveBtn.textContent = '✓ સેવ થયું';
+  setTimeout(() => saveBtn.textContent = '💾 સેવ કરો', 1500);
+});
+resetBtn.addEventListener('click', () => {
+  if(!confirm('ડિફોલ્ટ 86 શેરની યાદી પાછી લાવવી છે?')) return;
+  qualityEl.value = DEFAULT_QUALITY;
+  localStorage.setItem(STORAGE_KEY, DEFAULT_QUALITY);
+  updateQualityCount();
+  resetBtn.textContent = '✓ થયું';
+  setTimeout(() => resetBtn.textContent = '↺ ડિફોલ્ટ', 1500);
+});
+
+// Load saved or default
+qualityEl.value = localStorage.getItem(STORAGE_KEY) || DEFAULT_QUALITY;
+updateQualityCount();
+
+// ============ ANALYSIS ============
+function analyze(rows, qualitySet){
+  const headers = rows[0].map(h => h.replace(/^\uFEFF/,'').trim());
+  const idx = {}; headers.forEach((h,i)=>idx[h]=i);
+  const col = (r,k) => (idx[k]!==undefined ? (r[idx[k]]??'').trim() : '');
+
+  if(idx['TckrSymb']===undefined || idx['ClsPric']===undefined){
+    throw new Error('આ bhavcopy CSV નથી (જરૂરી કોલમ મળી નથી).');
+  }
+
+  let adv=0,dec=0,unch=0,total=0;
+  let tradeDate='';
+  const qMap = new Map();
+
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i]; if(!r||r.length<2) continue;
+    if(col(r,'FinInstrmTp')!=='STK') continue;
+    const srs = col(r,'SctySrs');
+    const sym = col(r,'TckrSymb');
+    if(!sym) continue;
+
+    const prev = num(col(r,'PrvsClsgPric'));
+    const close = num(col(r,'ClsPric'));
+    if(!(prev>0) || !(close>0)) continue;
+
+    if(!tradeDate) tradeDate = col(r,'TradDt');
+
+    if(EQUITY_SERIES.has(srs)){
+      total++;
+      if(close>prev) adv++;
+      else if(close<prev) dec++;
+      else unch++;
+    }
+
+    if(qualitySet.has(sym)){
+      const existing = qMap.get(sym);
+      if(!existing || (srs==='EQ' && existing.srs!=='EQ')){
+        const chg = ((close - prev) / prev) * 100;
+        qMap.set(sym, {
+          sym,
+          name: col(r,'FinInstrmNm'),
+          srs,
+          prev, close, chg,
+          trf: num(col(r,'TtlTrfVal')) || 0,
+          vol: num(col(r,'TtlTradgVol')) || 0,
+        });
+      }
+    }
+  }
+
+  const advPct = total>0 ? (adv/total)*100 : 0;
+  const badMarket = advPct <= BAD_MARKET_ADV;
+
+  const allQuality = [...qMap.values()];
+  const drops = allQuality
+    .filter(q => q.chg <= DROP_THRESHOLD)
+    .sort((a,b) => b.trf - a.trf);
+
+  return {
+    tradeDate,
+    adv, dec, unch, total, advPct, badMarket,
+    qualityTotal: allQuality.length,
+    drops,
+    topPick: drops[0] || null,
+    qualityEntered: qualitySet.size,
+    missingSymbols: [...qualitySet].filter(s => !qMap.has(s)),
+  };
+}
+
+// ============ RENDER ============
+function renderResults(r){
+  const amoLimit = r.topPick ? r.topPick.close * AMO_MULT : 0;
+  const sl = r.topPick ? r.topPick.close * SL_MULT : 0;
+  const tgt = r.topPick ? r.topPick.close * TGT_MULT : 0;
+
+  let html = '';
+
+  html += `
+    <div class="card">
+      <h2>📊 બજારની સ્થિતિ${r.tradeDate ? ' ('+esc(r.tradeDate)+')' : ''}</h2>
+      <div class="breadth-row">
+        <div class="breadth-num ${r.badMarket ? 'bad' : 'good'}">${r.advPct.toFixed(1)}%</div>
+        <div class="breadth-info">
+          <div class="breadth-label">વધનારા શેર</div>
+          <div class="breadth-detail">Adv ${r.adv} · Dec ${r.dec} · Unch ${r.unch} · Total ${r.total}</div>
+        </div>
+      </div>
+      <div class="status-banner ${r.badMarket ? 'applies' : 'not-applies'}">
+        ${r.badMarket
+          ? '✓ બજાર ખરાબ છે (≤30%) — નિયમ લાગુ છે'
+          : '✗ બજાર સારું છે ('+r.advPct.toFixed(1)+'% > 30%) — નિયમ લાગુ નથી'}
+      </div>
+      <div class="info-line">ક્વોલિટી યાદીમાંથી ${r.qualityTotal} / ${r.qualityEntered} શેર bhavcopy માં મળ્યા</div>
+    </div>
+  `;
+
+  if(r.drops.length === 0){
+    html += `
+      <div class="card">
+        <div class="empty">આજે ક્વોલિટી યાદીમાંથી કોઈ શેર 2%+ તૂટ્યો નથી.</div>
+      </div>
+    `;
+  } else {
+    const tp = r.topPick;
+
+    html += `
+      <div class="card top-pick ${r.badMarket ? 'active' : 'inactive'}">
+        <h2>🎯 Top Pick ${r.badMarket ? '' : '(માહિતી માટે)'}</h2>
+        <div class="pick-symbol">${esc(tp.sym)} <span class="turn-tag">₹${fmtCr(tp.trf)} Cr</span></div>
+        <div class="pick-name">${esc(tp.name)}</div>
+        <div class="pick-chg neg">${tp.chg.toFixed(2)}%</div>
+
+        <div class="pick-grid">
+          <div class="pick-item">
+            <div class="pick-label">Prev Close</div>
+            <div class="pick-val">₹${fmt(tp.prev)}</div>
+          </div>
+          <div class="pick-item">
+            <div class="pick-label">Close</div>
+            <div class="pick-val">₹${fmt(tp.close)}</div>
+          </div>
+          <div class="pick-item">
+            <div class="pick-label">Turnover</div>
+            <div class="pick-val">₹${fmtCr(tp.trf)} Cr</div>
+          </div>
+        </div>
+
+        <div class="pick-action-grid">
+          <div class="pick-action">
+            <div class="pick-label">AMO Limit (+0.5%)</div>
+            <div class="pick-val big">₹${fmt(amoLimit)}</div>
+          </div>
+          <div class="pick-action">
+            <div class="pick-label">SL (−5%)</div>
+            <div class="pick-val big neg">₹${fmt(sl)}</div>
+          </div>
+        </div>
+
+        <div class="pick-footer">
+          <div class="pick-footer-item">📅 Hold: 5-10 દિવસ</div>
+          <div class="pick-footer-item">🎯 Ref: ₹${fmt(tgt)} (+5%)</div>
+        </div>
+      </div>
+    `;
+
+    if(!r.badMarket){
+      html += `
+        <div class="card">
+          <div class="warning">
+            ⚠️ બજાર સારું છે — આ નિયમ ફક્ત ખરાબ બજાર (≤30%) માટે ટેસ્ટ કરેલો છે. ઉપરનો શેર ફક્ત માહિતી માટે છે.
+          </div>
+        </div>
+      `;
+    }
+
+    html += `
+      <div class="card">
+        <h2>📋 2%+ તૂટેલા ક્વોલિટી શેર (${r.drops.length})</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Chg %</th>
+                <th>Close</th>
+                <th>Turnover (₹ Cr)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${r.drops.map((d,i) => `
+                <tr class="${i===0?'top':''}">
+                  <td><strong>${esc(d.sym)}</strong>${i===0?' ⭐':''}<div class="turn-sub">₹${fmtCr(d.trf)} Cr ટર્નઓવર</div></td>
+                  <td class="neg">${d.chg.toFixed(2)}%</td>
+                  <td>₹${fmt(d.close)}</td>
+                  <td>₹${fmtCr(d.trf)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  resultsEl.innerHTML = html + trackerHtml(r);
+}
+
+
+// ============ TRACKER (AMO પરિણામ + નફો/ખોટ) ============
+const PICKS_KEY='sp_picks_v1', LAST_KEY='sp_last_v1';
+function loadPicks(){ try{ return JSON.parse(localStorage.getItem(PICKS_KEY)||'[]'); }catch(e){ return []; } }
+function savePicks(p){ localStorage.setItem(PICKS_KEY, JSON.stringify(p)); }
+function dayMap(rows, symSet){
+  const headers = rows[0].map(h => h.replace(/^\uFEFF/,'').trim());
+  const ix = {}; headers.forEach((h,i)=>ix[h]=i);
+  const g = (r,k)=> (ix[k]!==undefined ? (r[ix[k]]??'').trim() : '');
+  const m = new Map();
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i]; if(!r||r.length<2) continue;
+    const sym=g(r,'TckrSymb'); if(!symSet.has(sym)) continue;
+    const srs=g(r,'SctySrs'); const ex=m.get(sym);
+    if(ex && !(srs==='EQ' && ex.srs!=='EQ')) continue;
+    m.set(sym,{srs,o:num(g(r,'OpnPric')),h:num(g(r,'HghPric')),l:num(g(r,'LwPric')),c:num(g(r,'ClsPric'))});
+  }
+  return m;
+}
+function tick(x){ return Math.round(x*20)/20; }
+function processDay(rows, result){
+  const D = result.tradeDate; if(!D) return;
+  const picks = loadPicks();
+  const open = picks.filter(p => (p.st==='pending' || p.st==='filled') && D > (p.ld || p.sd));
+  if(open.length){
+    const info = dayMap(rows, new Set(open.map(p=>p.sym)));
+    open.forEach(p => {
+      const d = info.get(p.sym); if(!d) return;
+      if(p.st==='pending'){
+        if(d.l <= p.limit){ p.st='filled'; p.fd=D; p.fp=Math.min(d.o, p.limit); p.hi=0; }
+        else { p.st='nofill'; p.ld=D; p.lc=d.c; p.note='દિવસનો નીચો ₹'+d.l+' (લિમિટથી ઉપર)'; return; }
+      }
+      p.ld=D; p.lc=d.c; p.hi=Math.max(p.hi||0,(d.h/p.fp-1)*100);
+      if(d.o < p.sl){ p.st='sl'; p.ex=d.o; }
+      else if(d.l <= p.sl){ p.st='sl'; p.ex=p.sl; }
+    });
+    savePicks(picks);
+  }
+  // નવો શેર: નિયમ લાગુ હોય તો આપમેળે ટ્રૅક
+  if(result.topPick && result.badMarket) addPick(result, true);
+}
+function addPick(result, auto){
+  const tp = result.topPick; if(!tp) return;
+  const picks = loadPicks();
+  if(picks.some(p => p.sym===tp.sym && p.sd===result.tradeDate)) return;
+  picks.push({sym:tp.sym, sd:result.tradeDate, close:tp.close, limit:tick(tp.close*AMO_MULT), sl:tick(tp.close*SL_MULT), st:'pending', auto:!!auto, rule:!!result.badMarket});
+  savePicks(picks);
+}
+function trackTop(){
+  try{ const o=JSON.parse(localStorage.getItem(LAST_KEY)); addPick(o.r,false); renderResults(o.r); }catch(e){}
+}
+function closePick(i){
+  const p=loadPicks(); const x=p[i]; if(!x) return;
+  const v=prompt('વેચાણ ભાવ ₹', x.lc||x.fp); const n=parseFloat(v); if(!(n>0)) return;
+  x.st='closed'; x.ex=n; savePicks(p); rerender();
+}
+function delPick(i){ if(!confirm('આ એન્ટ્રી કાઢી નાખવી?')) return; const p=loadPicks(); p.splice(i,1); savePicks(p); rerender(); }
+function rerender(){ try{ const o=JSON.parse(localStorage.getItem(LAST_KEY)); if(o) renderResults(o.r); }catch(e){} }
+function trackerHtml(r){
+  const picks = loadPicks();
+  let h='';
+  // કાલ માટે AMO નિર્ણય
+  const tp=r.topPick;
+  if(tp && r.badMarket){
+    h+=`<div class="amo-yes">કાલ માટે AMO: હા — ${esc(tp.sym)} · લિમિટ ₹${fmt(tp.close*AMO_MULT)} · SL ₹${fmt(tp.close*SL_MULT)}</div>`;
+  } else {
+    h+=`<div class="amo-no">કાલ માટે AMO: ના — નિયમ લાગુ નથી (વધનારા ${r.advPct.toFixed(1)}%)</div>`;
+  }
+  let body='';
+  const rows = picks.map((p,i)=>({p,i})).reverse();
+  let sumPl=0,nFill=0;
+  rows.forEach(({p,i})=>{
+    let status='', pl=null, cls='';
+    if(p.st==='pending'){ status='⏳ AMO બાકી — આગલા દિવસની ફાઇલ ઉમેરો'; }
+    else if(p.st==='nofill'){ status='✗ AMO ભરાયો નહીં ('+esc(p.note||'')+')'; }
+    else {
+      const last = (p.st==='sl'||p.st==='closed') ? p.ex : p.lc;
+      pl = (last/p.fp-1)*100; cls = pl>=0?'up':'dn'; sumPl+=pl; nFill++;
+      status = (p.st==='sl'?'🛑 SL લાગ્યો ₹'+fmt(p.ex):(p.st==='closed'?'✔ બંધ ₹'+fmt(p.ex):'● ચાલુ · ક્લોઝ ₹'+fmt(p.lc)+' ('+esc(p.ld)+')'))+' · ભરાયો ₹'+fmt(p.fp)+' ('+esc(p.fd)+') · ઊંચો +'+(p.hi||0).toFixed(1)+'%';
+    }
+    body+=`<div class="trk-row">
+      <div class="trk-top"><strong>${esc(p.sym)}</strong>${pl!==null?`<span class="trk-pl ${cls}">${pl>=0?'+':''}${pl.toFixed(2)}%</span>`:''}</div>
+      <div class="trk-sub">સિગ્નલ ${esc(p.sd)} · લિમિટ ₹${fmt(p.limit)} · SL ₹${fmt(p.sl)}${p.rule?'':' · (નિયમ લાગુ ન હતો)'}</div>
+      <div class="trk-sub">${status}</div>
+      ${(p.st==='filled')?`<button class="mini-btn g" onclick="closePick(${i})">બંધ કરો (વેચ્યો)</button>`:''}
+      <button class="mini-btn" onclick="delPick(${i})">કાઢો</button>
+    </div>`;
+  });
+  const manual = (tp && !r.badMarket && !picks.some(p=>p.sym===tp.sym && p.sd===r.tradeDate))
+    ? `<button class="mini-btn g" onclick="trackTop()">છતાં ${esc(tp.sym)} ટ્રૅક કરો</button>` : '';
+  h+=`<div class="card"><h2>📈 AMO ટ્રૅકિંગ</h2>${manual}${body||'<div class="info-line">હજી કોઈ ટ્રૅક થયેલો શેર નથી.</div>'}${nFill?`<div class="info-line">ભરાયેલા ${nFill} · સરેરાશ ${(sumPl/nFill>=0?'+':'')+(sumPl/nFill).toFixed(2)}% (ચાર્જ પહેલાં)</div>`:''}</div>`;
+  return h;
+}
+
+// ============ FILE HANDLER ============
+csvInput.addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    statusEl.textContent = 'ફાઇલ વાંચી રહ્યું છે…';
+    let text;
+    if(/\.zip$/i.test(file.name) || file.type.includes('zip')){
+      if(typeof JSZip === 'undefined') throw new Error('ZIP ખોલવા ઇન્ટરનેટ ચાલુ કરો (JSZip લોડ થયું નથી).');
+      const zip = await JSZip.loadAsync(file);
+      const names = Object.keys(zip.files).filter(n => /\.csv$/i.test(n) && !zip.files[n].dir);
+      if(!names.length) throw new Error('ZIP ની અંદર CSV ફાઇલ મળી નથી.');
+      text = await zip.files[names[0]].async('string');
+    } else {
+      text = await file.text();
+    }
+    const rows = parseCSV(text);
+    if(rows.length < 2) throw new Error('CSV માં ડેટા નથી.');
+
+    const qualityList = parseQualityList(qualityEl.value);
+    if(qualityList.length === 0){
+      throw new Error('ક્વોલિટી યાદી ખાલી છે — પહેલા ભરો.');
+    }
+    const qualitySet = new Set(qualityList);
+
+    statusEl.textContent = 'વિશ્લેષણ ચાલુ…';
+    const result = analyze(rows, qualitySet);
+    processDay(rows, result);
+    localStorage.setItem(LAST_KEY, JSON.stringify({r:result, name:file.name}));
+    renderResults(result);
+
+    if(result.drops.length > 0){
+      statusEl.textContent = `✓ ${file.name} — Top Pick: ${result.topPick.sym}`;
+    } else {
+      statusEl.textContent = `✓ ${file.name} — આજે કોઈ 2%+ ડ્રોપ નથી`;
+    }
+  }catch(err){
+    statusEl.textContent = '⚠ ' + err.message;
+    resultsEl.innerHTML = '';
+    console.error(err);
+  }
+});
+// ============ છેલ્લું પરિણામ ફરી બતાવો ============
+try{
+  const _o = JSON.parse(localStorage.getItem(LAST_KEY)||'null');
+  if(_o && _o.r){ renderResults(_o.r); statusEl.textContent = '📂 છેલ્લી ફાઇલ: '+_o.name+' ('+_o.r.tradeDate+')'; }
+}catch(e){ console.error(e); }
+
+// ============ Hub માંથી આપોઆપ (ફાઇલ નાખ્યા વગર) ============
+async function runHub(){
+  try{
+    if(typeof BhavDB==='undefined') return;
+    const ds = await BhavDB.dates(); if(!ds.length) return;
+    const open = loadPicks().filter(p => p.st==='pending' || p.st==='filled');
+    const from = open.length ? open.map(p => p.ld || p.sd).sort()[0] : ds[ds.length-1];
+    const todo = ds.filter(d => d > from); const lastD = ds[ds.length-1];
+    if(!todo.includes(lastD)) todo.push(lastD);
+    const qualitySet = new Set(parseQualityList(qualityEl.value));
+    let last = null;
+    for(const d of todo){
+      statusEl.textContent = '📂 Hub: ' + d + ' ગણી રહ્યું છે…';
+      const rows = parseCSV(await BhavDB.csvOf(d));
+      const result = analyze(rows, qualitySet);
+      processDay(rows, result); last = result;
+    }
+    localStorage.setItem(LAST_KEY, JSON.stringify({r:last, name:'Hub ' + last.tradeDate}));
+    renderResults(last);
+    statusEl.textContent = '📂 Hub: છેલ્લો દિવસ ' + last.tradeDate;
+  }catch(e){ console.error(e); statusEl.textContent = '⚠️ Hub: ' + e.message; }
+}
+runHub();
+</script>
+</body>
+</html>

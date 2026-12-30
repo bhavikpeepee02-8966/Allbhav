@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSE BhavCopy — Fast Scanner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#eef2f8;color:#16202e;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;padding:12px;max-width:800px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 6px}
+  .sub{color:#5b6b82;font-size:14px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid #dbe2ec;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(20,35,60,.05)}
+  .drop{border:2px dashed #b9c6da;border-radius:12px;padding:24px 14px;text-align:center;cursor:pointer;background:#f8fbff}
+  .drop:active,.drop.on{border-color:#0b6bcb;background:#e8f1fd}
+  .drop b{color:#0b6bcb}
+  input[type=file]{display:none}
+  .btn{display:block;width:100%;background:#0b6bcb;color:#fff;border:0;border-radius:10px;padding:16px;font-size:18px;font-weight:700;margin-top:12px;cursor:pointer}
+  .btn:disabled{background:#b6c3d6;color:#eef2f8}
+  .btn.gray{background:#e6ebf3;color:#33445c;border:0;font-weight:600;font-size:16px;padding:13px}
+  
+  /* Progress Bar */
+  #progressBox{display:none;margin-top:15px;background:#f0f4f9;border-radius:10px;padding:12px;border:1px solid #dbe2ec}
+  #statusTxt{font-size:15px;font-weight:700;color:#0b6bcb;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+  #timeTxt{font-size:14px;color:#0f7b3f;font-weight:700;background:#e6f7ec;padding:2px 8px;border-radius:10px}
+  .bar-bg{width:100%;height:10px;background:#d1dbe8;border-radius:5px;overflow:hidden}
+  .bar-fill{width:0%;height:100%;background:#0f9d58;transition:width 0.1s}
+  
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  @media(max-width:400px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-size:13px;color:#4a5a72;margin-bottom:6px;font-weight:600}
+  input[type=number]{width:100%;background:#f7f9fc;border:1px solid #cfd9e6;color:#16202e;border-radius:8px;padding:12px;font-size:16px}
+  .chk{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:15px}
+  .chk input{width:20px;height:20px}
+  
+  #topCard{display:none;border:3px solid #0f9d58;background:linear-gradient(180deg,#eafaf0,#f6fffa)}
+  .top-label{display:inline-block;background:#0f9d58;color:#fff;font-size:12px;font-weight:800;padding:4px 12px;border-radius:20px;letter-spacing:.5px}
+  .top-sym{font-size:28px;font-weight:800;margin:10px 0 2px;color:#0b3d24}
+  .top-name{font-size:14px;color:#4a5a72;margin-bottom:10px}
+  .big-price{font-size:30px;font-weight:800;color:#0b3d24}
+  .big-chg{font-size:18px;font-weight:700;margin-left:8px}
+  .pos{color:#0f9d58}.neg{color:#c5221f}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .stat{background:#fff;border:1px solid #dbe2ec;border-radius:10px;padding:8px 10px}
+  .stat span{display:block;font-size:12px;color:#5b6b82}
+  .stat b{font-size:16px}
+  .reasons{margin:12px 0 0;padding-left:20px;font-size:14px;color:#22402f}
+  .reasons li{margin-bottom:4px}
+</style>
+</head>
+<body>
+
+<h1>NSE BhavCopy — Fast Scanner</h1>
+<div class="sub">ફાઇલ અપલોડ કરો. 500+ ફાઇલ એક વાર અપલોડ કરો — ડેટા સેવ થઈ જશે, પછી ફક્ત નવી ફાઇલ ઉમેરો.</div>
+
+<div class="card">
+  <div class="drop" id="drop">
+    <b>ફાઇલ પસંદ કરો</b> અથવા ડ્રોપ કરો<br>
+    <span style="font-size:13px;color:#5b6b82">.csv / .zip (Multi-select)</span>
+    <!-- MIUI માટે accept="*/*" રાખવું જરૂરી છે -->
+    <input type="file" id="file" multiple accept="*/*">
+  </div>
+  
+  <!-- Progress Bar Area -->
+  <div id="progressBox">
+    <div id="statusTxt">
+      <span id="statusMain">તૈયાર...</span>
+      <span id="timeTxt">0.0s</span>
+    </div>
+    <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <label>High થી કેટલા % અંદર</label>
+      <input type="number" id="nearHigh" value="0.5" step="0.1" min="0">
+    </div>
+    <div>
+      <label>Min Volume (શેર)</label>
+      <input type="number" id="minVol" value="200000" step="10000" min="0">
+    </div>
+    <div>
+      <label>Min Change %</label>
+      <input type="number" id="minChg" value="1" step="0.1">
+    </div>
+    <div>
+      <label>કેટલા શેર દેખાય</label>
+      <input type="number" id="maxRows" value="10" step="5" min="1">
+    </div>
+  </div>
+
+  <div class="chk">
+    <input type="checkbox" id="incBE">
+    <label for="incBE" style="margin:0;font-weight:500">BE/BZ સિરીઝ પણ સામેલ કરો</label>
+  </div>
+
+  <button class="btn" id="run" disabled>બેસ્ટ શેર શોધો</button>
+  <button class="btn gray" id="clear" style="display:none">રીસેટ કરો</button>
+</div>
+
+<div class="card" id="topCard">
+  <span class="top-label">★ BEST 1 — TOP PICK</span>
+  <div class="top-sym" id="tSym">—</div>
+  <div class="top-name" id="tName"></div>
+  <div><span class="big-price" id="tPrice">—</span><span class="big-chg" id="tChg"></span></div>
+  <div class="stats" id="tStats"></div>
+  <ul class="reasons" id="tReasons"></ul>
+</div>
+
+<script src="bhavdb.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const store = new Map();
+  let latestDate = null, resultList = [], bestOne = null;
+
+  const drop = $('drop'), fileInput = $('file');
+  const progressBox = $('progressBox'), barFill = $('barFill');
+  const statusMain = $('statusMain'), timeTxt = $('timeTxt');
+
+  // ---------- સેવ થયેલ ડેટા (IndexedDB) ----------
+  let db = null;
+  function openDB(){
+    return new Promise((res, rej) => {
+      const rq = indexedDB.open('bhavScanDB', 1);
+      rq.onupgradeneeded = () => { const d = rq.result; d.createObjectStore('days'); d.createObjectStore('meta'); };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    });
+  }
+  const idb = (st, mode, fn) => new Promise((res, rej) => {
+    const tx = db.transaction(st, mode); const s = tx.objectStore(st);
+    const rq = fn(s); tx.oncomplete = () => res(rq ? rq.result : undefined); tx.onerror = () => rej(tx.error);
+  });
+  const getKey = (st, k) => idb(st, 'readonly', s => s.get(k));
+  const putKey = (st, k, v) => idb(st, 'readwrite', s => s.put(v, k));
+  const allKeys = st => idb(st, 'readonly', s => s.getAllKeys());
+
+  function updateProgress(percent, text, timeStr = null) {
+    progressBox.style.display = 'block';
+    barFill.style.width = percent + '%';
+    statusMain.textContent = text;
+    if (timeStr) timeTxt.textContent = timeStr;
+  }
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const num = v => { const n = parseFloat(String(v).replace(/,/g,'')); return isFinite(n) ? n : 0; };
+
+  // સેવ થયેલ છેલ્લી તારીખનો ડેટા લોડ કરો
+  async function loadSaved(){
+    const dates = (await BhavDB.dates()).sort();
+    store.clear(); latestDate = null;
+    if (!dates.length) return 0;
+    latestDate = dates[dates.length - 1];
+    const rows = await BhavDB.rowsTP(latestDate) || [];
+    for (const r of rows) store.set(r.sym + '|' + r.date, r);
+    return dates.length;
+  }
+
+  async function init(){
+    try {
+      db = await openDB();
+      const n = await loadSaved();
+      if (n) {
+        updateProgress(100, `સેવ થયેલ ડેટા મળ્યો: ${n} દિવસ, છેલ્લી તારીખ ${latestDate}. ફક્ત નવી ફાઇલો ઉમેરો.`, '');
+        $('run').disabled = false;
+      } else {
+        updateProgress(0, 'તૈયાર... ફાઇલ પસંદ કરો', '');
+      }
+      $('clear').style.display = 'block';
+    } catch(e) {
+      console.error(e);
+      updateProgress(0, 'સ્ટોરેજ ચાલુ ન થયું (Private mode?). ફાઇલ દર વખતે અપલોડ કરવી પડશે.', '');
+    }
+  }
+
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    const selectedFiles = Array.from(e.target.files);
+    e.target.value = '';
+    if (selectedFiles.length) handleFiles(selectedFiles);
+  });
+
+  // ઝડપી CSV: ક્વોટ ન હોય તો split, નહિતર ધીમો parser
+  function parseCSV(text){
+    text = text.replace(/^\uFEFF/, '');
+    if (text.indexOf('"') < 0) {
+      const out = [], lines = text.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i]; if (!ln) continue;
+        const r = ln.replace(/\r$/, '').split(',');
+        if (r.length > 1) out.push(r);
+      }
+      return out;
+    }
+    const rows = []; let field = '', row = [], inQ = false;
+    for (let i = 0; i < text.length; i++){
+      const c = text[i];
+      if (inQ){
+        if (c === '"'){ if (text[i+1] === '"'){ field += '"'; i++; } else inQ = false; }
+        else field += c;
+      } else {
+        if (c === '"') inQ = true;
+        else if (c === ','){ row.push(field); field = ''; }
+        else if (c === '\n'){ row.push(field); rows.push(row); row = []; field = ''; }
+        else if (c !== '\r') field += c;
+      }
+    }
+    if (field.length || row.length){ row.push(field); rows.push(row); }
+    return rows.filter(r => r.length > 1);
+  }
+
+  // એક CSV ટેક્સ્ટ -> {તારીખ: [રો]}
+  function extract(text){
+    const table = parseCSV(text), byDate = {};
+    if (table.length < 2) return byDate;
+    const h = table[0].map(x => x.trim().replace(/["']/g, '').toLowerCase());
+    const ix = k => h.indexOf(k.toLowerCase());
+    const c = { dt: ix('TradDt'), sym: ix('TckrSymb'), srs: ix('SctySrs'), nm: ix('FinInstrmNm'),
+      hi: ix('HghPric'), cl: ix('ClsPric'), pv: ix('PrvsClsgPric'), vo: ix('TtlTradgVol'), va: ix('TtlTrfVal') };
+    if (c.dt < 0 || c.sym < 0 || c.cl < 0) return byDate;
+    for (let i = 1; i < table.length; i++) {
+      const r = table[i];
+      const sym = (r[c.sym] || '').trim(), date = (r[c.dt] || '').trim();
+      if (!sym || !date) continue;
+      const srs = c.srs >= 0 ? (r[c.srs] || '').trim() : '';
+      if (srs && srs !== 'EQ' && srs !== 'BE' && srs !== 'BZ') continue; // ફક્ત જરૂરી સિરીઝ સેવ
+      (byDate[date] = byDate[date] || []).push({
+        date, sym, srs, name: c.nm >= 0 ? (r[c.nm] || '').trim() : '',
+        high: num(r[c.hi]), close: num(r[c.cl]), prev: num(r[c.pv]),
+        vol: num(r[c.vo]), val: num(r[c.va])
+      });
+    }
+    return byDate;
+  }
+
+  async function handleFiles(files){
+    $('run').disabled = true;
+    updateProgress(0, 'Hub માં ઉમેરી રહ્યા છે…', '');
+    try {
+      const r = await BhavDB.addFiles(files, (a, b) => updateProgress(Math.round(a / b * 100), 'ફાઇલ ' + a + '/' + b, ''));
+      const n = await loadSaved();
+      updateProgress(100, '✅ ' + r.added + ' નવા દિવસ' + (r.skip ? ', ' + r.skip + ' પહેલેથી' : '') + (r.bad ? ', ' + r.bad + ' ભૂલ' : '') + ' • કુલ ' + n + ' દિવસ, છેલ્લી તારીખ ' + latestDate, '');
+    } catch (err) { updateProgress(0, '⚠️ ' + err.message, ''); }
+    $('run').disabled = !store.size;
+  }
+
+  function screen(){
+    if (!store.size) return;
+    const nearHigh = parseFloat($('nearHigh').value) || 0;
+    const minVol = parseFloat($('minVol').value) || 0;
+    const minChg = parseFloat($('minChg').value) || 0;
+    const maxRows = Math.max(1, parseInt($('maxRows').value) || 20);
+    const seriesOk = $('incBE').checked ? ['EQ','BE','BZ'] : ['EQ'];
+
+    updateProgress(0, 'બેસ્ટ શેર શોધી રહ્યા છીએ...');
+    const startTime = performance.now();
+
+    setTimeout(() => {
+      const bySym = new Map();
+      for (const r of store.values()){
+        if (!bySym.has(r.sym)) bySym.set(r.sym, new Map());
+        bySym.get(r.sym).set(r.date, r);
+        if (!latestDate || r.date > latestDate) latestDate = r.date;
+      }
+
+      const out = [];
+      for (const [sym, dateMap] of bySym){
+        const today = dateMap.get(latestDate);
+        if (!today || !seriesOk.includes(today.srs)) continue;
+        if (today.close <= 0 || today.high <= 0 || today.prev <= 0) continue;
+        if (today.vol < minVol) continue;
+        
+        const chg = ((today.close - today.prev) / today.prev) * 100;
+        const fromHigh = ((today.high - today.close) / today.high) * 100;
+        
+        if (fromHigh > nearHigh) continue;
+        if (chg < minChg) continue;
+
+        out.push({ ...today, chg, fromHigh });
+      }
+
+      if(out.length === 0) {
+        updateProgress(100, 'કોઈ શેર નથી મળ્યો. ફિલ્ટર ઓછું કરો.', ((performance.now()-startTime)/1000).toFixed(1)+'s');
+        $('run').disabled = false;
+        return;
+      }
+
+      out.sort((a,b) => b.val - a.val);
+      bestOne = out[0];
+      resultList = out.slice(0, maxRows);
+      
+      const timeTaken = ((performance.now() - startTime) / 1000).toFixed(1);
+      updateProgress(100, `બેસ્ટ શેર મળી ગયો! (${out.length} મળ્યા)`, timeTaken + 's');
+      
+      render(bestOne, resultList, out.length);
+      $('topCard').scrollIntoView({behavior:'smooth'});
+    }, 100);
+  }
+
+  function render(best, list, total){
+    $('topCard').style.display = 'block';
+    $('tSym').textContent = best.sym;
+    $('tName').textContent = best.name;
+    $('tPrice').textContent = '₹' + fmt(best.close);
+    $('tChg').textContent = (best.chg >= 0 ? '+' : '') + best.chg.toFixed(2) + '%';
+    $('tChg').className = 'big-chg ' + (best.chg >= 0 ? 'pos' : 'neg');
+
+    $('tStats').innerHTML = 
+      '<div class="stat"><span>High થી નીચે</span><b>' + best.fromHigh.toFixed(2) + '%</b></div>' +
+      '<div class="stat"><span>વોલ્યુમ</span><b>' + (best.vol/100000).toFixed(2) + ' L</b></div>' +
+      '<div class="stat"><span>કુલ વેપાર</span><b>₹' + (best.val/1e7).toFixed(0) + ' Cr</b></div>' +
+      '<div class="stat"><span>સિરીઝ</span><b>' + best.srs + '</b></div>';
+
+    const up = best.chg >= 0;
+    $('tReasons').innerHTML =
+      '<li>આજે ₹' + fmt(best.close) + ' ભાવે બંધ થયો, ગઈકાલ કરતાં ' + Math.abs(best.chg).toFixed(2) + '% ' + (up ? 'વધ્યો' : 'ઘટ્યો') + '.</li>' +
+      '<li>દિવસના સૌથી ઊંચા ભાવથી ફક્ત ' + best.fromHigh.toFixed(2) + '% નીચે બંધ — છેલ્લે સુધી ખરીદદારો મજબૂત રહ્યા.</li>' +
+      '<li>આજે ' + (best.vol/100000).toFixed(2) + ' લાખ શેરની લેવડદેવડ થઈ — ઘણા લોકો ટ્રેડ કરે છે.</li>' +
+      '<li>કુલ ₹' + (best.val/1e7).toFixed(0) + ' કરોડનો વેપાર — તમારા ફિલ્ટરમાં પાસ થયેલા ' + total + ' શેરમાં સૌથી વધુ, એટલે આ Best 1.</li>';
+  }
+
+  const fmt = n => n.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+  $('run').addEventListener('click', screen);
+  $('clear').addEventListener('click', async () => {
+    if (!confirm('સેવ થયેલ બધો ડેટા કાઢી નાખવો?')) return;
+    try { if (db) db.close(); await new Promise(r => { const q = indexedDB.deleteDatabase('bhavScanDB'); q.onsuccess = q.onerror = q.onblocked = r; }); } catch(e){}
+    location.reload();
+  });
+  init();
+})();
+</script>
+</body>
+</html>
