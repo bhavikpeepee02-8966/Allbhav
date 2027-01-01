@@ -31,7 +31,7 @@ h3{margin:0 0 6px;font-size:18px}
 <button class="b" onclick="rf.click()">📥 રીસ્ટોર</button><div id="bt" class="mu"></div></div>
 <div class="box"><h3>4. એપ ખોલો</h3><div id="ap"></div></div>
 </div>
-<script src="bhavdb.js"></script>
+<script src="bhavdb.js?v=3"></script>
 <script>
 const $=id=>document.getElementById(id),dmy=d=>d.split('-').reverse().join('-');
 const APPS=[['help_box.html','ખરીદ / Exit મદદ-બોક્સ'],['86.html','Swing Pick (86 શેર + AMO ટ્રૅકિંગ)'],['1_Top_Pick_share.html','Top Pick'],['swing.html','સ્વિંગ સ્કેનર'],['Nse_scanner6_4_index.html','NSE Scanner v6.4'],['NSE_Scanner_grafindex.html','બુલ ફ્લેગ (grafindex)']];
@@ -42,7 +42,7 @@ async function draw(){
  if(!d.length)h='<span class="no">ડેટા નથી.</span> નીચે "ફાઇલ ઉમેરો" થી જૂની ફાઇલો એકસાથે નાખો.';
  else h='<b>📅 '+d.length+' દિવસ</b> ('+dmy(d[0])+' થી '+dmy(d[d.length-1])+')';
  try{const e=await navigator.storage.estimate(),p=navigator.storage.persist?await navigator.storage.persisted():false;h+='<div class="mu">ફોનમાં વપરાયેલી જગ્યા: '+Math.round((e.usage||0)/1048576)+' MB'+(p?' · 🔒 સુરક્ષિત':'')+'</div>'}catch(x){}
- $('st').innerHTML=h;
+ h+='<div class="mu">bhavdb v'+BhavDB.version+'</div>';$('st').innerHTML=h;
  const g=await BhavDB.gaps();
  $('gp').innerHTML=g.length?'<div style="margin:6px 0">ખૂટે છે: <b>'+g.length+'</b> <button class="b" onclick="ignAll()">બધી રજા ગણો</button></div>'+g.slice().reverse().slice(0,60).map(x=>'<div class="row"><b>'+dmy(x)+'</b><span><a class="b g" href="'+BhavDB.url(x)+'" target="_blank" rel="noopener">⬇ ડાઉનલોડ</a><button class="b" onclick="ign(\''+x+'\')">રજા છે</button></span></div>').join('')+(g.length>60?'<div class="mu">… વધુ '+(g.length-60)+' જૂની તારીખો</div>':''):'<div class="ok" style="margin-top:6px">✅ કોઈ તારીખ ખૂટતી નથી</div>';
 }

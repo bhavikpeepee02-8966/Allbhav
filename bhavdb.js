@@ -77,6 +77,7 @@ let store=IDB;
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const IGN='bhav_ignore_v1';
 const BhavDB={
+ version:3,
  _useStore(s){store=s},
  async all(){return store.getAll()},
  async days(n){const a=(await store.getAll()).filter(x=>x.k[0]!=='~').sort((a,b)=>a.k<b.k?-1:1);return n?a.slice(-n):a},
