@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=3.0">
+<meta name="theme-color" content="#059669">
+<title>NSE સ્વિંગ સ્કેનર — Hub</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow-x:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans Gujarati',Roboto,Arial,sans-serif;
+font-size:17px;line-height:1.6;background:#f8fafc;color:#0f172a;padding:10px;padding-bottom:40px;-webkit-text-size-adjust:100%}
+h1{font-size:22px;margin:8px 0 4px;color:#065f46;text-align:center;font-weight:800}
+.sub{font-size:13px;color:#64748b;text-align:center;margin-bottom:12px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;border:1px solid #e2e8f0;box-shadow:0 2px 6px rgba(15,23,42,.04)}
+h2{font-size:19px;margin:0 0 12px;color:#059669;font-weight:700}
+.btn{display:block;width:100%;padding:15px;margin:8px 0;font-size:17px;font-weight:700;border:none;border-radius:12px;background:#059669;color:#fff;cursor:pointer;font-family:inherit;box-shadow:0 3px 8px rgba(5,150,105,.25);min-height:52px;text-decoration:none;text-align:center}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55}
+.btn.blue{background:#2563eb}
+.btn.gray{background:#64748b}
+.row{display:flex;gap:8px}
+.row .btn{flex:1;font-size:15px}
+.chip{display:flex;align-items:center;padding:11px;margin-bottom:8px;border:2px solid #e2e8f0;border-radius:12px;cursor:pointer;background:#f8fafc}
+.chip input{width:22px;height:22px;margin-right:10px;accent-color:#059669}
+.chip.active{background:#ecfdf5;border-color:#059669}
+.health{padding:12px 14px;border-radius:12px;margin-bottom:12px;font-size:14px;font-weight:700;line-height:1.55}
+.health.ok{background:#dcfce7;color:#166534;border:2px solid #86efac}
+.health.warn{background:#fef3c7;color:#92400e;border:2px solid #fbbf24}
+.health.bad{background:#fee2e2;color:#991b1b;border:2px solid #fca5a5}
+.overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:9999;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.overlay .box{background:#fff;border-radius:14px;padding:22px 26px;text-align:center;min-width:240px;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+.overlay .sp{width:46px;height:46px;border:5px solid #dbeafe;border-top-color:#059669;border-radius:50%;margin:0 auto 12px;animation:spn .9s linear infinite}
+@keyframes spn{to{transform:rotate(360deg)}}
+.overlay .t{font-size:16px;font-weight:700;color:#065f46}
+@media(max-width:400px){body{font-size:16px;padding:8px}h1{font-size:20px}.btn{font-size:16px}}
+</style>
+</head>
+<body>
+
+<div id="overlay" class="overlay"><div class="box"><div class="sp"></div><div class="t" id="overlayText">લોડ થઈ રહ્યું છે...</div></div></div>
+
+<h1>🎯 NSE સ્વિંગ સ્કેનર</h1>
+<div class="sub">📊 Bhavcopy Hub માંથી ડેટા · 5 Patterns · Entry Box</div>
+
+<div id="healthBox" class="health" style="display:none"></div>
+
+<div class="card">
+<h2>📊 ડેટા સ્ટેટસ</h2>
+<div id="dataStatus" style="font-size:15px;color:#64748b;font-weight:600">🔄 Hub થી લોડ થઈ રહ્યું છે...</div>
+<div class="row" style="margin-top:10px">
+<button class="btn blue" onclick="loadFromHub()">🔄 ફરી લોડ</button>
+<a class="btn gray" href="hub.html">📦 Hub ખોલો</a>
+</div>
+</div>
+
+<div class="card">
+<h2>🎨 પેટર્ન પસંદ કરો</h2>
+<div id="patternChips"></div>
+</div>
+
+<div class="card">
+<h2>🔧 ફિલ્ટર્સ</h2>
+<div id="filterChips"></div>
+</div>
+
+<button class="btn" onclick="runScan()">🔍 સ્કેન કરો</button>
+<div id="results"></div>
+
+<div class="card" style="margin-top:20px">
+<h2>📈 બેકટેસ્ટ</h2>
+<button class="btn blue" onclick="runBacktest()">📊 બેકટેસ્ટ ચલાવો</button>
+<div id="btResult" style="margin-top:10px"></div>
+</div>
+
+<script src="bhavdb.js?v=3"></script>
+<script>
+let stockData={};
+let hubDates=[];
+let latestDate='';
+let lastResults=[];
+
+function showOverlay(t){document.getElementById('overlayText').textContent=t;document.getElementById('overlay').classList.add('show');}
+function hideOverlay(){document.getElementById('overlay').classList.remove('show');}
+function showHealth(type,msg){
+  const hb=document.getElementById('healthBox');
+  hb.style.display='block';
+  hb.className='health '+type;
+  hb.innerHTML=msg;
+}
+
+function fmtDate(d){
+  const s=String(d).replace(/[^0-9]/g,'');
+  if(s.length===8)return s.slice(6,8)+'-'+s.slice(4,6)+'-'+s.slice(0,4);
+  return d;
+}
+
+/* ═══════════ HUB LOADER ═══════════ */
+async function loadFromHub(){
+  if(typeof BhavDB==='undefined'){
+    showHealth('bad','❌ bhavdb.js લોડ નથી થયું. એ જ ફોલ્ડરમાં છે તે ચેક કરો.');
+    return;
+  }
+  const ds=document.getElementById('dataStatus');
+  ds.textContent='🔄 લોડ થઈ રહ્યું છે...';
+  showOverlay('Hub થી ડેટા લોડ કરી રહ્યા છે...');
+  await new Promise(r=>setTimeout(r,50));
+  try{
+    const dates=await BhavDB.dates();
+    if(!dates.length){
+      hideOverlay();
+      showHealth('warn','📭 Hub માં ડેટા નથી.<br>👇 <b>Hub ખોલો</b> બટન દબાવી → ZIP નાખો → પછી અહીં 🔄 ફરી લોડ કરો.');
+      ds.innerHTML='<span style="color:#dc2626">📭 ડેટા નથી</span>';
+      return;
+    }
+    hubDates=dates;
+    stockData=await BhavDB.asStock(1000);
+    
+    // Sort each stock's bars by date + find latest
+    let latest='';
+    let totalBars=0;
+    for(const sym in stockData){
+      const arr=stockData[sym];
+      if(!arr||!arr.length)continue;
+      arr.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      totalBars+=arr.length;
+      const last=arr[arr.length-1].date;
+      if(last>latest)latest=last;
+    }
+    latestDate=latest;
+    
+    ds.innerHTML=
+      '<b style="color:#059669">✅ Hub માંથી લોડ થયું</b><br>'+
+      '<span style="color:#64748b;font-size:14px">📅 '+dates.length+' દિવસ ('+fmtDate(dates[0])+' થી '+fmtDate(dates[dates.length-1])+')</span><br>'+
+      '<span style="color:#64748b;font-size:14px">📊 '+Object.keys(stockData).length+' શેર · '+totalBars.toLocaleString()+' બાર</span>';
+    
+    showHealth('ok','✅ ડેટા તૈયાર છે — 🔍 સ્કેન કરો. બંધ કરીને ફરી ખોલશો તો ડેટા ત્યાં જ રહેશે.');
+    hideOverlay();
+  }catch(e){
+    hideOverlay();
+    ds.innerHTML='<span style="color:#dc2626">❌ '+e.message+'</span>';
+    showHealth('bad','❌ લોડ error: '+e.message);
+  }
+}
+
+/* ═══════════ PATTERNS ═══════════ */
+function ema(a,p){if(a.length<p)return null;const k=2/(p+1);let e=a.slice(0,p).reduce((s,x)=>s+x,0)/p;for(let i=p;i<a.length;i++)e=a[i]*k+e*(1-k);return e;}
+function rsi(c,p=14){if(c.length<p+1)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d;}g/=p;l/=p;for(let i=p+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;}return l===0?100:100-100/(1+g/l);}
+
+function detectBullFlag(arr){
+  if(arr.length<15)return null;
+  const n=arr.length;
+  let fs=n-8;if(fs<1)fs=1;
+  let ps=fs-7;if(ps<0)ps=0;
+  if(fs<=ps)return null;
+  const pS=arr[ps].c,pE=arr[fs-1].c;
+  const gain=((pE-pS)/pS)*100;
+  if(gain<5||gain>35)return null;
+  const flag=arr.slice(fs);
+  if(flag.length<2||flag.length>10)return null;
+  const prior=flag.slice(0,-1);
+  if(prior.length<1)return null;
+  const fMax=Math.max(...prior.map(x=>x.c)),fMin=Math.min(...prior.map(x=>x.c));
+  if(((fMax-fMin)/fMin)*100>=8)return null;
+  const last=arr[n-1];
+  const entry=fMax*1.005;
+  const dist=((last.c-entry)/entry)*100;
+  if(dist>5||dist<-10)return null;
+  return{key:'bullFlag',name:'બુલ ફ્લેગ',entry,info:'ધ્રુવ +'+gain.toFixed(1)+'% · કન્સોલિ '+((fMax-fMin)/fMin*100).toFixed(1)+'%'};
+}
+function detectPullback(arr){
+  if(arr.length<35)return null;
+  const n=arr.length,cl=arr.map(x=>x.c);
+  const e20=ema(cl,20),e50=ema(cl,50);
+  if(!e20||!e50||e20<=e50||cl[n-1]<e50)return null;
+  const last=arr[n-1],prev=arr[n-2];
+  if(!(last.l<=e20*1.015&&last.c>=e20*0.99))return null;
+  if(!(last.c>last.o&&last.c>prev.c))return null;
+  const h25=Math.max(...arr.slice(-25).map(x=>x.h));
+  if(h25<e20*1.05||last.c>h25*0.97)return null;
+  const rs=rsi(cl);if(rs<40||rs>60)return null;
+  return{key:'pullback',name:'🔄 પુલબેક EMA20',entry:last.c*1.001,info:'EMA20 ₹'+e20.toFixed(2)+' · RSI '+rs.toFixed(0)};
+}
+function detect52W(arr){
+  if(arr.length<60)return null;
+  const n=arr.length,cl=arr.map(x=>x.c);
+  const e50=ema(cl,50);if(!e50)return null;
+  const last=arr[n-1];if(last.c<e50)return null;
+  const look=Math.min(n,250);
+  const h250=Math.max(...arr.slice(-look).map(x=>x.h));
+  if(last.c<h250*0.98)return null;
+  const rs20=n>=21?((last.c/arr[n-21].c)-1)*100:0;
+  if(rs20<0)return null;
+  const entry=h250*1.005;
+  if(((last.c-entry)/entry)*100>5)return null;
+  return{key:'high52w',name:'🏆 52-વીક હાઈ',entry,info:'52W high ₹'+h250.toFixed(2)+' · RS20 +'+rs20.toFixed(1)+'%'};
+}
+function detectVCP(arr){
+  if(arr.length<40)return null;
+  const n=arr.length,cl=arr.map(x=>x.c);
+  const e20=ema(cl,20),e50=ema(cl,50);
+  if(!e20||!e50||e20<=e50||cl[n-1]<e20)return null;
+  const look=arr.slice(-15);
+  const h15=Math.max(...look.map(x=>x.h)),l15=Math.min(...look.map(x=>x.l));
+  const range15=((h15-l15)/cl[n-1])*100;
+  if(range15>12)return null;
+  const v5=arr.slice(-5).reduce((s,x)=>s+x.v,0)/5;
+  const v15=look.reduce((s,x)=>s+x.v,0)/15;
+  if(v5>v15*1.1)return null;
+  const last=arr[n-1];
+  if(last.c<h15*0.97)return null;
+  const avgV=arr.slice(-20,-1).reduce((s,x)=>s+x.v,0)/19;
+  if(last.v<avgV*1.5)return null;
+  const rs20=n>=21?((last.c/arr[n-21].c)-1)*100:0;
+  if(rs20<2)return null;
+  const entry=h15*1.005;
+  if(((last.c-entry)/entry)*100>5)return null;
+  return{key:'vcp',name:'🏆 VCP બ્રેકઆઉટ',entry,info:'15D range '+range15.toFixed(1)+'% · RS20 +'+rs20.toFixed(1)+'%'};
+}
+function detect20D(arr){
+  if(arr.length<25)return null;
+  const n=arr.length,last=arr[n-1];
+  const look=arr.slice(-21,-1);
+  const h20=Math.max(...look.map(x=>x.h));
+  if(last.c<=h20)return null;
+  const avgV=look.reduce((s,x)=>s+x.v,0)/look.length;
+  if(last.v<avgV*1.5)return null;
+  const entry=h20*1.005;
+  if(((last.c-entry)/entry)*100>5)return null;
+  return{key:'breakout20',name:'20D બ્રેકઆઉટ',entry,info:'20D high ₹'+h20.toFixed(2)+' · Vol '+(last.v/avgV).toFixed(1)+'x'};
+}
+
+const PAT={bullFlag:true,pullback:true,high52w:true,vcp:true,breakout20:true};
+const FIL={volume:true,ema50:true,rsi:true,strict:false};
+function setupChips(){
+  const ps=[
+    {k:'bullFlag',n:'બુલ ફ્લેગ',d:'રેલી+કન્સોલિડેશન'},
+    {k:'pullback',n:'પુલબેક EMA20',d:'અપટ્રેન્ડ પુલબેક'},
+    {k:'high52w',n:'52-વીક હાઈ',d:'52W high નજીક'},
+    {k:'vcp',n:'VCP બ્રેકઆઉટ',d:'વોલેટિલિટી કોન્ટ્રેક્શન'},
+    {k:'breakout20',n:'20D બ્રેકઆઉટ',d:'20-day high બ્રેક'}
+  ];
+  document.getElementById('patternChips').innerHTML=ps.map(p=>
+    '<label class="chip '+(PAT[p.k]?'active':'')+'" onclick="tp(\''+p.k+'\',this)"><input type="checkbox" '+(PAT[p.k]?'checked':'')+'><div><div style="font-weight:700">'+p.n+'</div><div style="font-size:12px;color:#64748b">'+p.d+'</div></div></label>'
+  ).join('');
+  const fs=[
+    {k:'volume',n:'Volume ≥ 1.5x',d:'વોલ્યુમ કન્ફર્મેશન'},
+    {k:'ema50',n:'Price > EMA50',d:'અપટ્રેન્ડ'},
+    {k:'rsi',n:'RSI 40-70',d:'ઓવરસોલ્ડ નહીં'},
+    {k:'strict',n:'Strict (RS≥0)',d:'પોઝિટિવ મોમેન્ટમ'}
+  ];
+  document.getElementById('filterChips').innerHTML=fs.map(f=>
+    '<label class="chip '+(FIL[f.k]?'active':'')+'" onclick="tf(\''+f.k+'\',this)"><input type="checkbox" '+(FIL[f.k]?'checked':'')+'><div><div style="font-weight:700;font-size:15px">'+f.n+'</div><div style="font-size:12px;color:#64748b">'+f.d+'</div></div></label>'
+  ).join('');
+}
+function tp(k,e){PAT[k]=!PAT[k];e.classList.toggle('active');}
+function tf(k,e){FIL[k]=!FIL[k];e.classList.toggle('active');}
+
+/* ═══════════ SCAN ═══════════ */
+function isETF(s){
+  s=s.toUpperCase();
+  if(s.endsWith('ETF')||s.endsWith('BEES')||s.endsWith('IETF'))return true;
+  if(/^(NIFTY|BANK|GOLD|SILVER|LIQUID|GILT|GSEC|MIDCAP|SMALLCAP|MOM|ALPHA|NEXT|N100|INFRA|PSU|CONSUME|HEALTH|ITBETA|AUTO|FIN)/.test(s)&&s.length>8)return true;
+  return false;
+}
+function scoreStock(arr){
+  if(arr.length<25)return 0;
+  const n=arr.length,last=arr[n-1],cl=arr.map(x=>x.c);
+  const e9=ema(cl,9),e21=ema(cl,21),e50=cl.length>=50?ema(cl,50):null,rs=rsi(cl);
+  const avgV=arr.slice(-20,-1).reduce((s,x)=>s+x.v,0)/19,vr=avgV>0?last.v/avgV:0;
+  let s=0;
+  if(e9&&e21&&e9>e21)s+=20;
+  if(e50&&last.c>e50)s+=15;
+  if(rs>=40&&rs<=70)s+=15;else if(rs>=35&&rs<=75)s+=8;
+  if(vr>=2)s+=15;else if(vr>=1.5)s+=12;else if(vr>=1.2)s+=8;else if(vr>=1)s+=4;
+  const rng=last.h-last.l,cp=rng>0?((last.c-last.l)/rng)*100:0;
+  if(cp>=85)s+=10;else if(cp>=70)s+=7;else if(cp>=50)s+=4;
+  const prev=arr[n-2],chg=prev?((last.c-prev.c)/prev.c)*100:0;
+  if(chg>=1&&chg<=8)s+=10;else if(chg>=0.5&&chg<=10)s+=6;
+  if(n>=26){const e12=ema(cl,12),e26=ema(cl,26);if(e12&&e26&&e12>e26)s+=10;else if(e12&&e26)s+=3;}
+  return Math.min(100,Math.round(s+10));
+}
+
+function runScan(){
+  if(!hubDates.length){
+    alert('પહેલા Hub માં ZIP નાખો, પછી 🔄 ફરી લોડ કરો');
+    return;
+  }
+  const totalDays=hubDates.length;
+  if(totalDays<25){
+    alert('ઓછામાં ઓછા 25 દિવસ જોઈએ. હાલ: '+totalDays);
+    return;
+  }
+  const results=[];
+  for(const sym in stockData){
+    const arr=stockData[sym];
+    if(!arr||arr.length<25)continue;
+    if(isETF(sym))continue;
+    const last=arr[arr.length-1];
+    if(last.date!==latestDate)continue;
+    if(last.c<20)continue;
+    
+    const pats=[];
+    if(PAT.bullFlag){const p=detectBullFlag(arr);if(p)pats.push(p);}
+    if(PAT.pullback){const p=detectPullback(arr);if(p)pats.push(p);}
+    if(PAT.high52w){const p=detect52W(arr);if(p)pats.push(p);}
+    if(PAT.vcp){const p=detectVCP(arr);if(p)pats.push(p);}
+    if(PAT.breakout20){const p=detect20D(arr);if(p)pats.push(p);}
+    if(!pats.length)continue;
+    
+    const score=scoreStock(arr);
+    const cl=arr.map(x=>x.c);
+    const e50=arr.length>=50?ema(cl,50):null;
+    const rs=rsi(cl);
+    const avgV=arr.slice(-20,-1).reduce((s,x)=>s+x.v,0)/19;
+    const vr=avgV>0?last.v/avgV:0;
+    const rs20=arr.length>=21?((last.c/arr[arr.length-21].c)-1)*100:0;
+    
+    if(FIL.volume&&vr<1.5)continue;
+    if(FIL.ema50&&e50&&last.c<e50)continue;
+    if(FIL.rsi&&(rs<40||rs>70))continue;
+    if(FIL.strict&&rs20<0)continue;
+    
+    const best=pats[0];
+    const entry=best.entry;
+    const prev=arr[arr.length-2];
+    const chg=prev?((last.c-prev.c)/prev.c)*100:0;
+    const rng=last.h-last.l;
+    const cp=rng>0?((last.c-last.l)/rng)*100:0;
+    
+    results.push({
+      sym,score,patterns:pats,
+      entry,sl:entry*0.95,t1:entry*1.05,t2:entry*1.10,t3:entry*1.15,
+      reqV:avgV*1.5,close:last.c,chg,vr,rs,rs20,cp,
+      info:best.info,date:last.date
+    });
+  }
+  results.sort((a,b)=>b.score-a.score);
+  lastResults=results;
+  renderResults(results);
+}
+
+function renderResults(results){
+  const el=document.getElementById('results');
+  if(!results.length){
+    el.innerHTML='<div class="card"><h2>😕 કોઈ સ્ટોક નથી</h2><div style="font-size:14px;color:#64748b">ફિલ્ટર ઢીલા કરો કે બીજા પેટર્ન પસંદ કરો</div></div>';
+    return;
+  }
+  let h='<div class="card" style="background:#dcfce7;border-color:#86efac"><h2 style="color:#166534;margin:0">✅ '+results.length+' સ્ટોક મળ્યા</h2><div style="font-size:13px;color:#166534;margin-top:4px">તારીખ: '+fmtDate(latestDate)+'</div></div>';
+  results.slice(0,30).forEach(r=>{
+    const c=r.score>=85?'#059669':r.score>=70?'#2563eb':'#d97706';
+    const t=r.score>=85?'STRONG':r.score>=70?'BUY':'WATCH';
+    h+='<div class="card">';
+    h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><a href="https://www.google.com/finance/quote/'+r.sym+':NSE" target="_blank" style="font-size:22px;font-weight:800;color:#1d4ed8;text-decoration:none">'+r.sym+'</a><span style="background:'+c+';color:#fff;padding:4px 12px;border-radius:20px;font-weight:700;font-size:14px">'+t+' '+r.score+'</span></div>';
+    h+='<div style="margin-bottom:8px">'+r.patterns.map(p=>'<span style="display:inline-block;background:#dbeafe;color:#1e40af;padding:3px 10px;border-radius:6px;font-size:13px;font-weight:600;margin:2px 4px 2px 0">'+p.name+'</span>').join('')+'</div>';
+    h+='<div style="background:#ecfdf5;border:2px solid #059669;border-radius:12px;padding:12px;margin-bottom:10px"><div style="font-size:13px;color:#059669;font-weight:700;margin-bottom:6px">🎯 ENTRY BOX</div>';
+    h+='<div style="display:flex;justify-content:space-between;padding:6px 0"><span style="color:#64748b;font-weight:600">Entry Price</span><span style="font-size:19px;font-weight:800;color:#059669">₹'+r.entry.toFixed(2)+'</span></div>';
+    h+='<div style="display:flex;justify-content:space-between;padding:6px 0"><span style="color:#64748b;font-weight:600">Required Vol</span><span style="font-size:19px;font-weight:800;color:#059669">'+Math.round(r.reqV).toLocaleString('en-IN')+'</span></div>';
+    h+='<div style="font-size:12px;color:#64748b;margin-top:6px;padding-top:6px;border-top:1px dashed #86efac">NSE પર ચેક કરો: ભાવ ≥ ₹'+r.entry.toFixed(2)+' અને Volume ≥ '+Math.round(r.reqV).toLocaleString('en-IN')+'</div></div>';
+    h+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:8px">';
+    h+='<div style="background:#fef2f2;border-radius:8px;padding:8px;text-align:center"><div style="font-size:11px;color:#64748b">SL</div><div style="font-weight:800;color:#dc2626">₹'+r.sl.toFixed(2)+'</div></div>';
+    h+='<div style="background:#f0fdf4;border-radius:8px;padding:8px;text-align:center"><div style="font-size:11px;color:#64748b">T1 +5%</div><div style="font-weight:800;color:#059669">₹'+r.t1.toFixed(2)+'</div></div>';
+    h+='<div style="background:#f0fdf4;border-radius:8px;padding:8px;text-align:center"><div style="font-size:11px;color:#64748b">T2 +10%</div><div style="font-weight:800;color:#059669">₹'+r.t2.toFixed(2)+'</div></div>';
+    h+='<div style="background:#f0fdf4;border-radius:8px;padding:8px;text-align:center"><div style="font-size:11px;color:#64748b">T3 +15%</div><div style="font-weight:800;color:#059669">₹'+r.t3.toFixed(2)+'</div></div>';
+    h+='</div>';
+    h+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;font-size:13px">';
+    h+='<div style="background:#f8fafc;border-radius:6px;padding:6px;text-align:center"><div style="color:#64748b;font-size:11px">Close</div><div style="font-weight:700">₹'+r.close.toFixed(2)+'</div></div>';
+    h+='<div style="background:#f8fafc;border-radius:6px;padding:6px;text-align:center"><div style="color:#64748b;font-size:11px">Vol</div><div style="font-weight:700">'+r.vr.toFixed(1)+'x</div></div>';
+    h+='<div style="background:#f8fafc;border-radius:6px;padding:6px;text-align:center"><div style="color:#64748b;font-size:11px">RSI</div><div style="font-weight:700">'+r.rs.toFixed(0)+'</div></div>';
+    h+='<div style="background:#f8fafc;border-radius:6px;padding:6px;text-align:center"><div style="color:#64748b;font-size:11px">Chg</div><div style="font-weight:700;color:'+(r.chg>=0?'#059669':'#dc2626')+'">'+(r.chg>=0?'+':'')+r.chg.toFixed(1)+'%</div></div>';
+    h+='<div style="background:#f8fafc;border-radius:6px;padding:6px;text-align:center"><div style="color:#64748b;font-size:11px">RS20</div><div style="font-weight:700">'+(r.rs20>=0?'+':'')+r.rs20.toFixed(1)+'%</div></div>';
+    h+='<div style="background:#f8fafc;border-radius:6px;padding:6px;text-align:center"><div style="color:#64748b;font-size:11px">Close%</div><div style="font-weight:700">'+r.cp.toFixed(0)+'%</div></div>';
+    h+='</div>';
+    h+='<div style="font-size:13px;color:#64748b;padding-top:6px;margin-top:6px;border-top:1px dashed #e2e8f0">'+r.info+'</div>';
+    h+='</div>';
+  });
+  if(results.length>30)h+='<div class="card" style="text-align:center;color:#64748b">... અને '+(results.length-30)+' વધુ</div>';
+  el.innerHTML=h;
+}
+
+/* ═══════════ BACKTEST ═══════════ */
+async function runBacktest(){
+  if(!hubDates.length){alert('પહેલા Hub માં ZIP નાખો');return;}
+  if(hubDates.length<60){alert('60+ દિવસ જોઈએ. હાલ: '+hubDates.length);return;}
+  const el=document.getElementById('btResult');
+  el.innerHTML='<div style="text-align:center;padding:16px">બેકટેસ્ટ ચાલુ... (થોડી રાહ)</div>';
+  await new Promise(r=>setTimeout(r,80));
+  
+  let total=0,trig=0,hits=0,sls=0,sum=0;
+  for(const sym in stockData){
+    let arr=stockData[sym];
+    if(!arr||arr.length<40||isETF(sym))continue;
+    if(arr.length>260)arr=arr.slice(-260);
+    for(let i=25;i<arr.length-6;i++){
+      const slice=arr.slice(0,i+1);
+      const last=slice[slice.length-1];
+      if(last.c<20)continue;
+      const pats=[];
+      if(PAT.bullFlag){const p=detectBullFlag(slice);if(p)pats.push(p);}
+      if(PAT.pullback){const p=detectPullback(slice);if(p)pats.push(p);}
+      if(PAT.high52w){const p=detect52W(slice);if(p)pats.push(p);}
+      if(PAT.vcp){const p=detectVCP(slice);if(p)pats.push(p);}
+      if(PAT.breakout20){const p=detect20D(slice);if(p)pats.push(p);}
+      if(!pats.length)continue;
+      if(scoreStock(slice)<70)continue;
+      const cl=slice.map(x=>x.c),e50=slice.length>=50?ema(cl,50):null,rs=rsi(cl);
+      const avgV=slice.slice(-20,-1).reduce((s,x)=>s+x.v,0)/19,vr=avgV>0?last.v/avgV:0;
+      if(FIL.volume&&vr<1.5)continue;
+      if(FIL.ema50&&e50&&last.c<e50)continue;
+      if(FIL.rsi&&(rs<40||rs>70))continue;
+      total++;
+      const entry=pats[0].entry,sl=entry*0.95,t1=entry*1.05,t2=entry*1.10,reqV=avgV*1.5;
+      let eIdx=-1,eP=null;
+      for(let j=i+1;j<Math.min(i+6,arr.length);j++){
+        const d=arr[j];
+        if(d.h>=entry&&d.v>=reqV){eP=Math.max(entry,d.o);eIdx=j;break;}
+      }
+      if(eIdx<0)continue;
+      trig++;
+      let ex=null;
+      for(let k=eIdx;k<Math.min(eIdx+10,arr.length);k++){
+        const d=arr[k];
+        if(d.l<=sl){ex=sl;sls++;break;}
+        if(d.h>=t2){ex=t2;hits++;break;}
+        if(d.h>=t1){ex=t1;hits++;break;}
+      }
+      if(!ex&&eIdx<arr.length-1)ex=arr[arr.length-1].c;
+      if(ex)sum+=((ex-eP)/eP)*100;
+    }
+  }
+  const wr=trig>0?(hits/trig*100):0,avg=trig>0?sum/trig:0;
+  el.innerHTML='<div class="card" style="background:#f0f9ff;border-color:#7dd3fc"><h3 style="margin:0 0 10px;color:#0369a1">📊 પરિણામ</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div style="background:#fff;border-radius:8px;padding:10px;text-align:center"><div style="font-size:24px;font-weight:800;color:#059669">'+total+'</div><div style="font-size:12px;color:#64748b">સિગ્નલ</div></div><div style="background:#fff;border-radius:8px;padding:10px;text-align:center"><div style="font-size:24px;font-weight:800;color:#2563eb">'+trig+'</div><div style="font-size:12px;color:#64748b">એન્ટ્રી થઈ</div></div><div style="background:#fff;border-radius:8px;padding:10px;text-align:center"><div style="font-size:24px;font-weight:800;color:#059669">'+wr.toFixed(1)+'%</div><div style="font-size:12px;color:#64748b">વિન રેટ</div></div><div style="background:#fff;border-radius:8px;padding:10px;text-align:center"><div style="font-size:24px;font-weight:800;color:'+(avg>=0?'#059669':'#dc2626')+'">'+(avg>=0?'+':'')+avg.toFixed(2)+'%</div><div style="font-size:12px;color:#64748b">સરેરાશ P&L</div></div></div></div>';
+}
+
+/* ═══════════ INIT ═══════════ */
+async function init(){
+  setupChips();
+  await loadFromHub();
+}
+init();
+</script>
+</body>
+</html>
