@@ -29,6 +29,15 @@ h3{margin:0 0 6px;font-size:18px}
 <button class="b" onclick="bk()">💾 બેકઅપ ફાઇલ બનાવો</button>
 <input type="file" id="rf" accept=".bhv,.gz,application/octet-stream" style="display:none">
 <button class="b" onclick="rf.click()">📥 રીસ્ટોર</button><div id="bt" class="mu"></div></div>
+<div class="box"><h3>⬇ કોઈ પણ તારીખની ફાઇલ ડાઉનલોડ</h3>
+<div class="mu">તારીખ પસંદ કરો, NSE ની ZIP ડાઉનલોડ થશે (પછી ઉપર "ફાઇલ ઉમેરો" થી નાખો).</div>
+<input type="date" id="dd" style="font-size:16px;padding:8px;border:1px solid #c9a24a;border-radius:8px">
+<a class="b g" id="dl" href="#" target="_blank" rel="noopener">⬇ ડાઉનલોડ</a></div>
+<div class="box"><h3>🗑 ડેટા સાફ કરો</h3>
+<div class="mu">પહેલાં "બેકઅપ" લઈ લો. ભૂંસ્યા પછી પાછું ન આવે.</div>
+<button class="b" onclick="trim()">જૂના દિવસ કાઢો (છેલ્લા N રાખો)</button>
+<button class="b" onclick="rIgn()">રજા-યાદી રીસેટ</button>
+<button class="b r" onclick="clr()">🗑 બધો ડેટા ભૂંસો</button><div id="ct" class="mu"></div></div>
 <div class="box"><h3>4. એપ ખોલો</h3><div id="ap"></div></div>
 </div>
 <script src="bhavdb.js?v=3"></script>
@@ -56,5 +65,11 @@ $('fl').onchange=async e=>{const f=[...e.target.files];if(!f.length)return;$('pb
  e.target.value='';try{navigator.storage.persist&&navigator.storage.persist()}catch(x){}draw()};
 async function bk(){$('bt').textContent='બનાવી રહ્યું છે...';try{const b=await BhavDB.backup(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bhav_backup_'+new Date().toISOString().slice(0,10)+'.bhv';a.click();$('bt').textContent='✅ બેકઅપ ફાઇલ બની ('+Math.round(b.size/1048576)+' MB). Downloads માં જુઓ.'}catch(x){$('bt').innerHTML='<span class="no">⚠️ '+esc(x.message)+'</span>'}}
 $('rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('bt').textContent='રીસ્ટોર થઈ રહ્યું છે...';try{const n=await BhavDB.restore(f);$('bt').textContent='✅ '+n+' record પાછા આવ્યા'}catch(x){$('bt').innerHTML='<span class="no">⚠️ '+esc(x.message)+'</span>'}e.target.value='';draw()};
+const dd=$('dd');dd.value=new Date().toISOString().slice(0,10);
+function setDl(){$('dl').href=dd.value?BhavDB.url(dd.value):'#'}dd.onchange=setDl;setDl();
+async function trim(){const n=parseInt(prompt('છેલ્લા કેટલા દિવસ રાખવા? (દા.ત. 250)','250'));if(!(n>0))return;const d=await BhavDB.dates();if(d.length<=n){$('ct').textContent='કુલ '+d.length+' દિવસ જ છે, કંઈ કાઢવાનું નથી.';return}
+ if(!confirm((d.length-n)+' જૂના દિવસ કાઢી નાખવા? (બેકઅપ લીધો છે?)'))return;const k=await BhavDB.trim(n);$('ct').textContent='✅ '+k+' જૂના દિવસ કાઢ્યા.';draw()}
+function rIgn(){BhavDB.resetIgnored();$('ct').textContent='✅ રજા-યાદી રીસેટ થઈ.';draw()}
+async function clr(){if(!confirm('⚠️ Hub નો બધો Bhavcopy ડેટા ભૂંસવો? બધી એપનો ડેટા પણ જશે.'))return;if(prompt('ખાતરી માટે "હા" લખો')!=='હા')return;await BhavDB.clear();$('ct').textContent='✅ બધો ડેટા ભૂંસાયો. ફરી ZIP નાખો.';draw()}
 draw();
 </script></body></html>

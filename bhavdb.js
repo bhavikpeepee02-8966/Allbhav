@@ -71,6 +71,7 @@ const IDB={
  async getAll(){await this.open();return rq(_db.transaction('d','readonly').objectStore('d').getAll())},
  async putMany(a){await this.open();for(let i=0;i<a.length;i+=20){const part=a.slice(i,i+20);await new Promise((s,j)=>{const t=_db.transaction('d','readwrite'),o=t.objectStore('d');part.forEach(r=>o.put(r));t.oncomplete=s;t.onerror=()=>j(t.error);t.onabort=()=>j(t.error||new Error('સ્ટોરેજ ભરાઈ ગયું'))})}},
  async get(k){await this.open();return rq(_db.transaction('d','readonly').objectStore('d').get(k))},
+ async del(keys){await this.open();for(let i=0;i<keys.length;i+=50){const part=keys.slice(i,i+50);await new Promise((s,j)=>{const t=_db.transaction('d','readwrite'),o=t.objectStore('d');part.forEach(k=>o.delete(k));t.oncomplete=s;t.onerror=()=>j(t.error)})}},
  async clear(){await this.open();await rq(_db.transaction('d','readwrite').objectStore('d').clear())}
 };
 let store=IDB;
@@ -107,6 +108,8 @@ const BhavDB={
   while(p<buf.byteLength){const hl=u.getUint32(p,true);p+=4;const h=JSON.parse(dec.decode(new Uint8Array(buf,p,hl)));p+=hl;if(h.n!==undefined){const f=new Float64Array(buf.slice(p,p+h.n*56));p+=h.n*56;const o={k:h.k,n:h.n,s:h.s,f};if(h.x){o.t=new Float64Array(buf.slice(p,p+h.n*8));p+=h.n*8;o.e=new Uint8Array(buf.slice(p,p+h.n));p+=h.n}out.push(o)}else out.push(h)}
   await store.putMany(out);return out.length},
  async clear(){await store.clear()},
+ async trim(keep){const d=await this.dates();if(d.length<=keep)return 0;const del=d.slice(0,d.length-keep);await store.del(del);return del.length},
+ resetIgnored(){localStorage.removeItem(IGN)},
  async get(k){return store.get?store.get(k):(await store.getAll()).find(x=>x.k===k)},
  /* swing.html જેવી એપ: {તારીખ:[[sym,o,h,l,c,v,turnover],...]} (ફક્ત EQ + INE/INB ISIN) */
  async asD(n){const D={};for(const r of await this.days(n)){const a=[];for(let i=0;i<r.n;i++){if(r.f[i*7+6]!==0||(r.e&&!r.e[i]))continue;const j=i*7;a.push([r.s[i],r.f[j],r.f[j+1],r.f[j+2],r.f[j+3],r.f[j+5],r.t?r.t[i]:r.f[j+3]*r.f[j+5]])}D[r.k]=a}return D},
